@@ -857,8 +857,13 @@ namespace MatjesImager.ViewModels
         {
             RaisePropertyChanged(nameof(HasCalibration));
             ScanSettingsChanged();
+            // The shell stops the microscope when this step is selected, so there is no live image until a test starts the scan
             if (SettingsProblem != "")
                 StatusMessage = SettingsProblem;
+            else if (AcceptedConfig != null && State == StepState.Done)
+                StatusMessage = $"Accepted: {AcceptedConfig.NumPlanes} planes per volume. Press Test to run the volume scan again; the live image appears once it runs.";
+            else
+                StatusMessage = "Set the stack and press Test. The live image appears once the test starts the volume scan.";
         }
 
         /// <summary>
