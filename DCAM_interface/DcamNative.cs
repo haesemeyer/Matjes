@@ -210,6 +210,13 @@ namespace Hamamatsu.Native
         // Readout speed
         public const int DCAM_IDPROP_READOUTSPEED = 0x00400110;
 
+        // Timing (read-only, seconds). Values follow the current subarray, readout speed and trigger settings
+        public const int DCAM_IDPROP_TIMING_READOUTTIME = 0x00403010;        /* R/O, sec,	"TIMING READOUT TIME"			*/
+        public const int DCAM_IDPROP_TIMING_MINTRIGGERBLANKING = 0x00403030;  /* R/O, sec,	"TIMING MINIMUM TRIGGER BLANKING"	*/
+        public const int DCAM_IDPROP_TIMING_MINTRIGGERINTERVAL = 0x00403050;  /* R/O, sec,	"TIMING MINIMUM TRIGGER INTERVAL"	*/
+        public const int DCAM_IDPROP_INTERNALFRAMERATE = 0x00403810;          /* R/W, 1/sec,	"INTERNAL FRAME RATE"		*/
+        public const int DCAM_IDPROP_INTERNAL_LINEINTERVAL = 0x00403850;      /* R/W, sec,	"INTERNAL LINE INTERVAL"	*/
+
         // ON OFF Mode values
         public const int DCAMPROP_MODE__OFF = 1;          /*	"OFF"					*/
         public const int DCAMPROP_MODE__ON = 2;	

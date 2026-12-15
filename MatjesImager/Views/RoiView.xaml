@@ -1,0 +1,135 @@
+<UserControl
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:MatjesImager.Views"
+             xmlns:ViewModels="clr-namespace:MatjesImager.ViewModels" x:Class="MatjesImager.Views.RoiView"
+             mc:Ignorable="d"
+             d:DesignHeight="800" d:DesignWidth="420">
+    <!-- Step panel hosted by the shell. The DataContext is the RoiViewModel provided by the shell's step list.
+         The ROI is drawn by dragging on the shared live image; the shell forwards the mouse to the step -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,12,0,4"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,2,8,2"/>
+        </Style>
+        <Style x:Key="Input" TargetType="TextBox">
+            <Setter Property="Width" Value="70"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Margin="10">
+        <TextBlock Text="Camera ROI" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="White" Text="{Binding StatusMessage}"/>
+
+        <!-- Live image -->
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Show full sensor" Padding="6,2" Click="ShowFullSensor_Click"
+                    ToolTip="Shows the whole sensor so that the ROI can be drawn on it"/>
+            <Button Content="Show accepted ROI" Padding="6,2" Margin="8,0,0,0" Click="ShowAcceptedRoi_Click"
+                    ToolTip="Shows only the accepted ROI, as the other steps do"/>
+        </StackPanel>
+
+        <!-- ROI in sensor pixels -->
+        <TextBlock Text="Region of interest (sensor pixels)" Style="{StaticResource SectionHeader}"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Left (x)" Style="{StaticResource Label}"/>
+            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding RoiX}"/>
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="Width" Style="{StaticResource Label}"/>
+            <TextBox Grid.Row="0" Grid.Column="3" Style="{StaticResource Input}" Text="{Binding RoiWidth}"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Top (y)" Style="{StaticResource Label}"/>
+            <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding RoiY}"/>
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="Rows" Style="{StaticResource Label}"
+                       ToolTip="The number of rows sets the highest frame rate"/>
+            <TextBox Grid.Row="1" Grid.Column="3" Style="{StaticResource Input}" Text="{Binding RoiHeight}"/>
+        </Grid>
+        <TextBlock Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap">
+            <Run Text="Positions and sizes snap to multiples of 4, at least"/>
+            <Run Text="{Binding Source={x:Static ViewModels:RoiViewModel.MinRoiSize}, Mode=OneWay}"/>
+            <Run Text="pixels. The sensor is 2304 x 2304."/>
+        </TextBlock>
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <Button Content="Center vertically" Padding="6,2" Click="CenterVertically_Click"/>
+            <Button Content="Center horizontally" Padding="6,2" Margin="8,0,0,0" Click="CenterHorizontally_Click"/>
+        </StackPanel>
+
+        <!-- Frame rate of the edited ROI -->
+        <TextBlock Text="Frame rate" Style="{StaticResource SectionHeader}"/>
+        <TextBlock TextWrapping="Wrap">
+            <Run Text="With"/>
+            <Run Text="{Binding RoiHeight, Mode=OneWay}"/>
+            <Run Text="rows the camera can run at up to"/>
+            <Run Text="{Binding CalculatedMaxFrameRateHz, Mode=OneWay, StringFormat={}{0:F1}}"/>
+            <Run Text="Hz ("/>
+            <Run Text="{Binding CalculatedMinFrameIntervalMs, Mode=OneWay, StringFormat={}{0:F2}}"/>
+            <Run Text="ms frames). Scans may use up to"/>
+            <Run Text="{Binding MaxFrameRateHz, Mode=OneWay}" FontWeight="SemiBold"/>
+            <Run Text="Hz."/>
+        </TextBlock>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="Orange"
+                   Visibility="{Binding IsLimitedByScanHardware, Converter={StaticResource BoolToVisibility}}">
+            <Run Text="Limited by the scan hardware setting (MaxScanFrameRateHz ="/>
+            <Run Text="{Binding Source={x:Static ViewModels:RoiViewModel.ScanHardwareMaxFrameRateHz}, Mode=OneWay}"/>
+            <Run Text="Hz), not by the camera."/>
+        </TextBlock>
+        <TextBlock Margin="0,4,0,0" FontSize="11" TextWrapping="Wrap"
+                   Text="Calculated for the Fusion in fast scan, synchronous readout: (rows + 5) x 4.868 us per frame. Columns do not change the frame rate. Click a row count to use it."/>
+        <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding RowRates}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type ViewModels:RowRate}">
+                    <Button Margin="0,0,4,4" Padding="4,1" Click="SetRows_Click" Tag="{Binding Rows}"
+                            ToolTip="Sets this many rows, keeping the vertical center">
+                        <TextBlock>
+                            <Run Text="{Binding Rows, Mode=OneWay}"/>
+                            <Run Text="rows:"/>
+                            <Run Text="{Binding CameraMaxFrameRateHz, Mode=OneWay, StringFormat={}{0:F0}}"/>
+                            <Run Text="Hz"/>
+                        </TextBlock>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Accept -->
+        <TextBlock Text="Done?" Style="{StaticResource SectionHeader}"/>
+        <TextBlock TextWrapping="Wrap">
+            <Run Text="Accepted:"/>
+            <Run Text="{Binding AcceptedRoi, Mode=OneWay}"/>
+        </TextBlock>
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <Button Content="Accept" Padding="12,2" IsEnabled="{Binding IsEdited}" Click="Accept_Click"
+                    ToolTip="Uses this ROI for all scans and remembers it for the next start"/>
+            <Button Content="Revert" Padding="6,2" Margin="8,0,0,0" IsEnabled="{Binding IsEdited}" Click="Revert_Click"
+                    ToolTip="Goes back to the accepted ROI"/>
+        </StackPanel>
+
+        <!-- Check against the camera -->
+        <TextBlock Text="Check on the camera" Style="{StaticResource SectionHeader}"/>
+        <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding CameraReportedTiming}"/>
+        <Button Content="Measure at the highest rate" Padding="6,2" Margin="0,6,0,0" HorizontalAlignment="Left" Click="Measure_Click"
+                ToolTip="Runs the accepted ROI at the highest frame rate for a few seconds and reports the frames the camera delivered and the triggers it missed"/>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding MeasurementResult}"/>
+    </StackPanel>
+</UserControl>

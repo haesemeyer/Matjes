@@ -65,5 +65,20 @@
     <Setting Name="AICounter" Type="System.String" Scope="User">
       <Value Profile="(Default)">ai0</Value>
     </Setting>
+    <Setting Name="CameraRoiX" Description="Camera ROI: first sensor column read out (multiple of 4)" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="CameraRoiY" Description="Camera ROI: first sensor row read out (multiple of 4)" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">160</Value>
+    </Setting>
+    <Setting Name="CameraRoiWidth" Description="Camera ROI: number of sensor columns read out (multiple of 4)" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2304</Value>
+    </Setting>
+    <Setting Name="CameraRoiHeight" Description="Camera ROI: number of sensor rows read out (multiple of 4). Fewer rows allow faster frame rates" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2048</Value>
+    </Setting>
+    <Setting Name="MaxScanFrameRateHz" Description="Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">100</Value>
+    </Setting>
   </Settings>
 </SettingsFile>
