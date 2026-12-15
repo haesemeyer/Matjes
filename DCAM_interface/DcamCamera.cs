@@ -82,6 +82,30 @@ namespace Hamamatsu.Dcam
             return value;
         }
 
+        /// <summary>
+        /// Reads a property without throwing, for properties not every camera or mode supports
+        /// </summary>
+        /// <returns>The value or null if the camera does not report the property</returns>
+        public double? TryGetProperty(int propId)
+        {
+            var err = DcamNative.dcamprop_getvalue(_hDcam, propId, out double value);
+            return err == DcamNative.DCAMERR.SUCCESS ? value : null;
+        }
+
+        /// <summary>
+        /// The readout timing the camera reports for its current subarray, readout speed and trigger settings.
+        /// Query after configuring these. Entries the camera does not report are null
+        /// </summary>
+        /// <param name="readoutTime">Time to read out one frame in seconds</param>
+        /// <param name="minTriggerInterval">Shortest allowed interval between external triggers in seconds</param>
+        /// <param name="lineInterval">Readout time of one sensor line (1H) in seconds</param>
+        public void GetReadoutTiming(out double? readoutTime, out double? minTriggerInterval, out double? lineInterval)
+        {
+            readoutTime = TryGetProperty(DcamNative.DCAM_IDPROP_TIMING_READOUTTIME);
+            minTriggerInterval = TryGetProperty(DcamNative.DCAM_IDPROP_TIMING_MINTRIGGERINTERVAL);
+            lineInterval = TryGetProperty(DcamNative.DCAM_IDPROP_INTERNAL_LINEINTERVAL);
+        }
+
         // Setup for Hardware Sync (External Edge Trigger)
         public void ConfigureHardwareTrigger()
         {

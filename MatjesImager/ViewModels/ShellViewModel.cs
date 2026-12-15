@@ -21,13 +21,14 @@ namespace MatjesImager.ViewModels
         {
             Positions = new PositionsViewModel();
             Preview = new PreviewViewModel();
+            Roi = new RoiViewModel(Preview);
             ZCalibration = new ZCalibrationViewModel();
             VolumeScan = new VolumeScanViewModel(ZCalibration);
+            Roi.RoiAccepted += Roi_RoiAccepted;
             Steps = new ObservableCollection<StepViewModel>
             {
                 Preview,
-                new PlaceholderStepViewModel(2, "ROI", MicroscopeMode.Preview,
-                    "Selecting the camera region of interest is not built yet."),
+                Roi,
                 ZCalibration,
                 VolumeScan,
                 new PlaceholderStepViewModel(5, "Experiment", null,
@@ -57,6 +58,11 @@ namespace MatjesImager.ViewModels
         /// The preview step, which also holds the preview settings shared by all steps running in preview
         /// </summary>
         public PreviewViewModel Preview { get; }
+
+        /// <summary>
+        /// The camera ROI step
+        /// </summary>
+        public RoiViewModel Roi { get; }
 
         /// <summary>
         /// The z-calibration step
@@ -117,7 +123,10 @@ namespace MatjesImager.ViewModels
         {
             if (IsInDesignMode || mode == null)
                 return true;
-            if (mode != MicroscopeMode.VolumeScan && mode == LightSheet.Mode)
+            // Preview steps share the running preview, unless it shows another camera ROI (the ROI step shows the full sensor)
+            if (mode == MicroscopeMode.Off && LightSheet.Mode == MicroscopeMode.Off)
+                return true;
+            if (mode == MicroscopeMode.Preview && LightSheet.Mode == MicroscopeMode.Preview && LightSheet.RunningRoi == LightSheet.Roi)
                 return true;
             try
             {
@@ -144,6 +153,11 @@ namespace MatjesImager.ViewModels
             }
         }
 
+        private void Roi_RoiAccepted(object? sender, EventArgs e)
+        {
+            VolumeScan.CameraRoiChanged();
+        }
+
         #endregion
 
         #region IDisposable
@@ -153,6 +167,7 @@ namespace MatjesImager.ViewModels
             if (!IsDisposed && disposing)
             {
                 _selectedStep?.Deactivate();
+                Roi.RoiAccepted -= Roi_RoiAccepted;
                 foreach (var step in Steps)
                     step.Dispose();
                 Positions.Dispose();

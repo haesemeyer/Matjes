@@ -72,7 +72,9 @@
             <Run Text="{Binding VolumeRateHz, Mode=OneWay, StringFormat={}{0:F2}}"/>
             <Run Text="volumes per second,"/>
             <Run Text="{Binding CommandedPlaneSpacingMicrons, Mode=OneWay, StringFormat={}{0:F2}}"/>
-            <Run Text="um between frames."/>
+            <Run Text="um between frames. The camera ROI (step 2) allows at most"/>
+            <Run Text="{Binding MaxFrameRateHz, Mode=OneWay}"/>
+            <Run Text="frames per second."/>
         </TextBlock>
         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontSize="11" Text="{Binding Source={x:Static ViewModels:VolumeScanViewModel.FramesPerVolumeNote}, Mode=OneWay}"/>
         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="Orange" Text="{Binding SettingsProblem}"/>

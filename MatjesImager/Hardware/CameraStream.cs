@@ -60,6 +60,10 @@ namespace MatjesImager.Hardware
 
         private long _skippedFrames = 0;
 
+        private CameraRoi _roi;
+
+        private CameraTiming? _timing;
+
         #endregion
 
         #region Constants
@@ -76,14 +80,35 @@ namespace MatjesImager.Hardware
         /// <summary>
         /// Creates a new camera stream
         /// </summary>
+        /// <param name="roi">The region of the sensor to read out</param>
         /// <param name="displayEvery">Every displayEvery-th frame will be written to the display</param>
-        public CameraStream(int displayEvery = 10)
+        public CameraStream(CameraRoi roi, int displayEvery = 10)
         {
+            _roi = CameraRoi.Snapped(roi);
             DisplayEvery = displayEvery;
             _display = new EZImageSource_LH();
         }
 
         #region Properties
+
+        /// <summary>
+        /// The region of the sensor that is read out. Before Start this is the requested ROI,
+        /// afterwards the ROI the camera applied. Frame pixel (0, 0) is sensor pixel (Roi.X, Roi.Y)
+        /// </summary>
+        public CameraRoi Roi
+        {
+            get { return _roi; }
+            private set { _roi = value; RaisePropertyChanged(nameof(Roi)); }
+        }
+
+        /// <summary>
+        /// The readout timing the camera reported for the ROI once it was armed, null before
+        /// </summary>
+        public CameraTiming? Timing
+        {
+            get { return _timing; }
+            private set { _timing = value; RaisePropertyChanged(nameof(Timing)); }
+        }
 
         /// <summary>
         /// The display source for the live camera stream
@@ -157,7 +182,7 @@ namespace MatjesImager.Hardware
 
         /// <summary>
         /// Triggers the camera did not answer with a frame, estimated from the frame timestamps. Only counted when the
-        /// nominal frame rate is known (volume scans). Any missed frame shifts the plane assignment of all later frames
+        /// nominal frame rate is known (set for all scans the microscope starts). During volume scans any missed frame shifts the plane assignment of all later frames
         /// </summary>
         public int MissedFrames
         {
@@ -201,6 +226,19 @@ namespace MatjesImager.Hardware
         }
 
         /// <summary>
+        /// Sets the trigger rate the camera should follow so that missed triggers are counted (see MissedFrames).
+        /// ConfigureVolumeScan sets it for volume scans. Has to be called before Start
+        /// </summary>
+        /// <param name="frameRateHz">The nominal camera frame rate</param>
+        public void SetNominalFrameRate(double frameRateHz)
+        {
+            if (_isAcquiring)
+                throw new InvalidOperationException("Cannot change the nominal frame rate while camera acquisition is running");
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameRateHz);
+            _nominalFrameRate = frameRateHz;
+        }
+
+        /// <summary>
         /// Opens and arms the camera for hardware triggered acquisition and starts the receiving thread
         /// </summary>
         public void Start()
@@ -212,8 +250,9 @@ namespace MatjesImager.Hardware
                 _camera = new DcamCamera(0);
                 _camera.SetPixelType(DcamNative.DCAM_PIXELTYPE.DCAM_PIXELTYPE_MONO16);
                 _camera.SetReadoutSpeed(DcamNative.DCAM_READOUT_SPEED.DCAMPROP_READOUT_SPEED_FAST);
-                _camera.SetROI(xOffset: 0, yOffset: 160, width: 2304, height: 2048);
+                _camera.SetROI(xOffset: _roi.X, yOffset: _roi.Y, width: _roi.Width, height: _roi.Height);
                 _camera.ConfigureHardwareTrigger();
+                ReadAppliedRoiAndTiming();
                 _camera.AllocateBuffer(10);
                 _camera.StartCapture(DcamNative.DCAMCAP_START.SEQUENCE);
                 _isAcquiring = true;
@@ -229,6 +268,22 @@ namespace MatjesImager.Hardware
                 _camera = null;
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Reads back the subarray the camera applied (it may round) and the readout timing it reports for it
+        /// </summary>
+        private void ReadAppliedRoiAndTiming()
+        {
+            int Read(int propId, int fallback)
+            {
+                double? value = _camera!.TryGetProperty(propId);
+                return value.HasValue ? (int)Math.Round(value.Value) : fallback;
+            }
+            Roi = new CameraRoi(Read(DcamNative.DCAM_IDPROP_SUBARRAYHPOS, _roi.X), Read(DcamNative.DCAM_IDPROP_SUBARRAYVPOS, _roi.Y),
+                Read(DcamNative.DCAM_IDPROP_SUBARRAYHSIZE, _roi.Width), Read(DcamNative.DCAM_IDPROP_SUBARRAYVSIZE, _roi.Height));
+            _camera!.GetReadoutTiming(out double? readoutTime, out double? minTriggerInterval, out double? lineInterval);
+            Timing = new CameraTiming(Roi, readoutTime, minTriggerInterval, lineInterval);
         }
 
         /// <summary>

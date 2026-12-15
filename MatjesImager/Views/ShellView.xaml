@@ -16,6 +16,9 @@
         <DataTemplate DataType="{x:Type ViewModels:PreviewViewModel}">
             <local:PreviewView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type ViewModels:RoiViewModel}">
+            <local:RoiView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type ViewModels:ZCalibrationViewModel}">
             <local:ZCalibrationView/>
         </DataTemplate>
@@ -86,7 +89,26 @@
         </ScrollViewer>
 
         <!-- Shared live camera image and display scaling -->
-        <Utils:EZImage Grid.Row="0" Grid.Column="1" Margin="5" Source="{Binding LightSheet.Camera.Display, Mode=OneWay}"/>
+        <!-- Steps can draw over the image (ImageOverlay, in frame pixels) and receive mouse drags on it -->
+        <Utils:EZImage Grid.Row="0" Grid.Column="1" Margin="5" Source="{Binding LightSheet.Camera.Display, Mode=OneWay}"
+                       XMin="0" YMin="0" XMax="{Binding LightSheet.Camera.Roi.Width, Mode=OneWay, FallbackValue=1}"
+                       YMax="{Binding LightSheet.Camera.Roi.Height, Mode=OneWay, FallbackValue=1}"
+                       ItemsSource="{Binding SelectedStep.ImageOverlay}"
+                       EZImageMouseLeftButtonDown="Image_MouseDown" EZImageMouseMove="Image_MouseMove" EZImageMouseLeftButtonUp="Image_MouseUp">
+            <Utils:EZImage.ItemTemplate>
+                <DataTemplate DataType="{x:Type ViewModels:OverlayRectangle}">
+                    <Rectangle Stroke="Yellow" StrokeThickness="2" StrokeDashArray="4 2" IsHitTestVisible="False"/>
+                </DataTemplate>
+            </Utils:EZImage.ItemTemplate>
+            <Utils:EZImage.ItemContainerStyle>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="Utils:Axes.X" Value="{Binding CenterX}"/>
+                    <Setter Property="Utils:Axes.Y" Value="{Binding CenterY}"/>
+                    <Setter Property="Utils:Axes.AxesWidth" Value="{Binding Width}"/>
+                    <Setter Property="Utils:Axes.AxesHeight" Value="{Binding Height}"/>
+                </Style>
+            </Utils:EZImage.ItemContainerStyle>
+        </Utils:EZImage>
         <Utils:RangeSlider Grid.Row="0" Grid.Column="2" Margin="5,20" VerticalAlignment="Stretch" IsVertical="True" Maximum="65535"
                            LowerValue="{Binding LightSheet.Camera.ImageScaleMin}" UpperValue="{Binding LightSheet.Camera.ImageScaleMax}" ShowRangeText="True"
                            RangeTextFormat="{}{0:0} - {1:0}" MinimumRange="10" DefaultUpperValue="65535" DefaultLowerValue="0" FineAdjustmentFactor="0.05"/>
@@ -101,12 +123,14 @@
             <StackPanel Orientation="Horizontal">
                 <TextBlock Foreground="White" Text="Mode: "/>
                 <TextBlock Foreground="White" FontWeight="SemiBold" Text="{Binding LightSheet.Mode}"/>
+                <TextBlock Foreground="White" Text="   ROI: "/>
+                <TextBlock Foreground="White" Text="{Binding LightSheet.Camera.Roi, FallbackValue=-, TargetNullValue=-}"/>
                 <TextBlock Foreground="White" Text="   Frame rate: "/>
                 <TextBlock Foreground="White" Text="{Binding LightSheet.Camera.FrameRate, ConverterParameter=2, Converter={StaticResource RoundDoubleConverter}, FallbackValue=-, TargetNullValue=-}"/>
                 <TextBlock Foreground="White" Text="   Frame: "/>
                 <TextBlock Foreground="White" Text="{Binding LightSheet.Camera.FrameIndex, FallbackValue=-, TargetNullValue=-}"/>
                 <TextBlock Foreground="White" Text="   Missed frames: "
-                           ToolTip="Camera triggers without a frame, estimated from the frame timestamps during volume scans. Any missed frame shifts the plane assignment"/>
+                           ToolTip="Camera triggers without a frame, estimated from the frame timestamps. During volume scans any missed frame shifts the plane assignment"/>
                 <TextBlock Foreground="White" Text="{Binding LightSheet.Camera.MissedFrames, FallbackValue=-, TargetNullValue=-}"/>
                 <TextBlock Foreground="White" Text="   Piezo: "/>
                 <TextBlock Foreground="White" Text="{Binding LightSheet.ScanHead.Piezo_Fixed_Microns, StringFormat='{}{0:F1} um'}"/>

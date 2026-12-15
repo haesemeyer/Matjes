@@ -22,11 +22,6 @@ namespace MatjesImager.ViewModels
         #region Constants
 
         /// <summary>
-        /// The highest camera frame rate a volume scan may use (the Fusion at full frame)
-        /// </summary>
-        public const int MaxFrameRateHz = 100;
-
-        /// <summary>
         /// Each test records this many volumes in addition to the first, which is discarded while the piezo settles
         /// </summary>
         public const int DefaultTestVolumes = 10;
@@ -243,6 +238,11 @@ namespace MatjesImager.ViewModels
         public int FrameRateHz => Math.Max(1, (int)Math.Round(FramesPerVolume * RequestedVolumeRateHz));
 
         /// <summary>
+        /// The highest camera frame rate a volume scan may use with the current camera ROI (step 2) and scan hardware limit
+        /// </summary>
+        public int MaxFrameRateHz => lightSheet.MaxFrameRateHz;
+
+        /// <summary>
         /// The volume rate resulting from the whole-number frame rate
         /// </summary>
         public double VolumeRateHz => (double)FrameRateHz / FramesPerVolume;
@@ -266,7 +266,7 @@ namespace MatjesImager.ViewModels
                 if (StartMicrons + DepthMicrons > PiezoRangeMicrons)
                     return $"The stack ends at {StartMicrons + DepthMicrons:F0} um, beyond the piezo range of {PiezoRangeMicrons:F0} um.";
                 if (FrameRateHz > MaxFrameRateHz)
-                    return $"Needs {FrameRateHz} frames per second, the camera allows at most {MaxFrameRateHz}. Lower the volume rate, increase the plane spacing or reduce the depth.";
+                    return $"Needs {FrameRateHz} frames per second, the camera ROI and scan hardware allow at most {MaxFrameRateHz}. Lower the volume rate, increase the plane spacing, reduce the depth or use fewer camera rows (step 2).";
                 return "";
             }
         }
@@ -798,6 +798,7 @@ namespace MatjesImager.ViewModels
         {
             RaisePropertyChanged(nameof(FramesPerVolume));
             RaisePropertyChanged(nameof(FrameRateHz));
+            RaisePropertyChanged(nameof(MaxFrameRateHz));
             RaisePropertyChanged(nameof(VolumeRateHz));
             RaisePropertyChanged(nameof(CommandedPlaneSpacingMicrons));
             RaisePropertyChanged(nameof(SettingsProblem));
@@ -826,11 +827,24 @@ namespace MatjesImager.ViewModels
                 State = StepState.NeedsAttention;
                 StateHint = "Settings or z calibration changed since the scan was accepted. Test and accept again";
             }
+            else if (AcceptedConfig.ScanParams.CameraFrameRate > MaxFrameRateHz)
+            {
+                State = StepState.NeedsAttention;
+                StateHint = $"The camera ROI (step 2) now allows at most {MaxFrameRateHz} frames per second. Change the settings, test and accept again";
+            }
             else
             {
                 State = StepState.Done;
                 StateHint = $"Accepted: {AcceptedConfig.NumPlanes} planes per volume";
             }
+        }
+
+        /// <summary>
+        /// Called by the shell when a new camera ROI was accepted, which changes the highest frame rate
+        /// </summary>
+        internal void CameraRoiChanged()
+        {
+            ScanSettingsChanged();
         }
 
         private void ZCalibration_CalibrationAccepted(object? sender, EventArgs e)
@@ -843,8 +857,13 @@ namespace MatjesImager.ViewModels
         {
             RaisePropertyChanged(nameof(HasCalibration));
             ScanSettingsChanged();
+            // The shell stops the microscope when this step is selected, so there is no live image until a test starts the scan
             if (SettingsProblem != "")
                 StatusMessage = SettingsProblem;
+            else if (AcceptedConfig != null && State == StepState.Done)
+                StatusMessage = $"Accepted: {AcceptedConfig.NumPlanes} planes per volume. Press Test to run the volume scan again; the live image appears once it runs.";
+            else
+                StatusMessage = "Set the stack and press Test. The live image appears once the test starts the volume scan.";
         }
 
         /// <summary>

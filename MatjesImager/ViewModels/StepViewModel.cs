@@ -104,5 +104,25 @@ namespace MatjesImager.ViewModels
         protected virtual void OnActivated() { }
 
         protected virtual void OnDeactivated() { }
+
+        /// <summary>
+        /// Shapes the step draws over the shared live image, in frame pixel coordinates (see OverlayRectangle). Null for none
+        /// </summary>
+        public virtual System.Collections.IEnumerable? ImageOverlay => null;
+
+        /// <summary>
+        /// The left mouse button went down on the shared live image, at the given frame pixel
+        /// </summary>
+        internal virtual void ImageMouseDown(double x, double y) { }
+
+        /// <summary>
+        /// The mouse moved with the left button down after ImageMouseDown
+        /// </summary>
+        internal virtual void ImageMouseMove(double x, double y) { }
+
+        /// <summary>
+        /// The left mouse button was released after ImageMouseDown
+        /// </summary>
+        internal virtual void ImageMouseUp(double x, double y) { }
     }
 }

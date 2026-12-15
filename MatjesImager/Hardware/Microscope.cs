@@ -11,6 +11,23 @@ namespace MatjesImager.Hardware
     /// </summary>
     public enum MicroscopeMode { Off = 0, Preview = 1, VolumeScan = 2 }
 
+    /// <summary>
+    /// Thrown when a scan is started faster than the camera ROI and scan hardware allow
+    /// </summary>
+    public class FrameRateTooHighException : ArgumentOutOfRangeException
+    {
+        public FrameRateTooHighException(int requestedHz, int maxHz)
+            : base("frameRateHz", $"{requestedHz} Hz is above the highest frame rate of {maxHz} Hz for the camera ROI and scan hardware.")
+        {
+            MaxFrameRateHz = maxHz;
+        }
+
+        /// <summary>
+        /// The highest allowed frame rate
+        /// </summary>
+        public int MaxFrameRateHz { get; }
+    }
+
     public unsafe class Microscope : PropertyChangeNotification, IDisposable
     {
         private MicroscopeMode _mode = MicroscopeMode.Off;
@@ -20,6 +37,18 @@ namespace MatjesImager.Hardware
         private AIStream? _hardwareRead;
 
         private IAnalogProcessor<Tuple<long, double>>? _analogProcessor;
+
+        private CameraRoi _roi;
+
+        private CameraRoi? _runningRoi;
+
+        private CameraTiming? _lastTiming;
+
+        /// <summary>
+        /// Frame rates are rounded down to whole Hz. Rates within this of the next whole number count as reaching it,
+        /// so that e.g. a 2048-row ROI (100.07 Hz) or a reported 10.000 ms interval give 100 Hz
+        /// </summary>
+        private const double _frameRateRoundingToleranceHz = 1e-3;
 
         public ScanControl ScanHead { get; private set; }
 
@@ -55,11 +84,88 @@ namespace MatjesImager.Hardware
         /// </summary>
         public bool IsRunning => Mode != MicroscopeMode.Off;
 
+        /// <summary>
+        /// The camera ROI used by all scans unless a scan asks for another one (the ROI step shows the full sensor).
+        /// Set with SetCameraRoi, which stores it in the user settings. Takes effect at the next scan start
+        /// </summary>
+        public CameraRoi Roi => _roi;
+
+        /// <summary>
+        /// The ROI of the running scan, null while stopped
+        /// </summary>
+        public CameraRoi? RunningRoi
+        {
+            get { return _runningRoi; }
+            private set { _runningRoi = value; RaisePropertyChanged(nameof(RunningRoi)); }
+        }
+
+        /// <summary>
+        /// The readout timing the camera reported the last time it was armed, null before the first scan
+        /// </summary>
+        public CameraTiming? LastCameraTiming
+        {
+            get { return _lastTiming; }
+            private set { _lastTiming = value; RaisePropertyChanged(nameof(LastCameraTiming)); }
+        }
+
+        /// <summary>
+        /// The highest frame rate the scan hardware (AO sample rate, galvo sweeps) is allowed to run at, from the user settings.
+        /// Smaller ROIs only allow faster scans up to this rate
+        /// </summary>
+        public static int ScanHardwareMaxFrameRateHz => Math.Max(1, Settings.Default.MaxScanFrameRateHz);
+
+        /// <summary>
+        /// The highest whole-number frame rate for scans with the stored ROI (see MaxFrameRateFor)
+        /// </summary>
+        public int MaxFrameRateHz => MaxFrameRateFor(Roi);
+
+        /// <summary>
+        /// The highest camera frame rate (synchronous readout) for an ROI, calculated from the Fusion's readout timing.
+        /// The camera's own figure (LastCameraTiming) is shown for comparison but not used as the limit until it has been
+        /// checked against the calculation on the rig
+        /// </summary>
+        public static double CameraMaxFrameRateHz(CameraRoi roi)
+        {
+            return FusionTiming.MaxFrameRateHz(CameraRoi.Snapped(roi).Height);
+        }
+
+        /// <summary>
+        /// The highest whole-number frame rate scans with the given ROI may use: limited by the camera readout and the scan hardware
+        /// </summary>
+        public static int MaxFrameRateFor(CameraRoi roi)
+        {
+            int camera = Math.Max(1, (int)Math.Floor(CameraMaxFrameRateHz(roi) + _frameRateRoundingToleranceHz));
+            return Math.Min(camera, ScanHardwareMaxFrameRateHz);
+        }
+
+        /// <summary>
+        /// Sets the camera ROI for all following scans and stores it in the user settings
+        /// </summary>
+        public void SetCameraRoi(CameraRoi roi)
+        {
+            roi = CameraRoi.Snapped(roi);
+            _roi = roi;
+            if (!_isDesignInstance)
+            {
+                Settings.Default.CameraRoiX = roi.X;
+                Settings.Default.CameraRoiY = roi.Y;
+                Settings.Default.CameraRoiWidth = roi.Width;
+                Settings.Default.CameraRoiHeight = roi.Height;
+                Settings.Default.Save();
+            }
+            RaisePropertyChanged(nameof(Roi));
+            RaisePropertyChanged(nameof(MaxFrameRateHz));
+        }
+
+        private readonly bool _isDesignInstance;
+
         public Microscope() : this(designInstance: false) { }
 
         private Microscope(bool designInstance)
         {
             ScanHead = new ScanControl();
+            _isDesignInstance = designInstance;
+            _roi = LoadRoi();
             // ScanControl does not access hardware on construction so the designer can bind to it.
             // Camera stays null at design time since its display source needs the UI dispatcher set up by App
             if (designInstance)
@@ -67,6 +173,22 @@ namespace MatjesImager.Hardware
             // On first creation of the microscope, zero all analog outputs and set up our piezo controller
             ScanHead.SetAllAOZero();
             PiezoConfig.ConfigurePPC001(Properties.Settings.Default.PiezoSerialNumber);// Set Closed loop, external BNC control and corrected position report on Piezo
+        }
+
+        /// <summary>
+        /// The ROI stored in the user settings, or the default if it is not usable
+        /// </summary>
+        private static CameraRoi LoadRoi()
+        {
+            try
+            {
+                var stored = new CameraRoi(Settings.Default.CameraRoiX, Settings.Default.CameraRoiY, Settings.Default.CameraRoiWidth, Settings.Default.CameraRoiHeight);
+                return stored.IsValid ? stored : CameraRoi.Default;
+            }
+            catch (Exception)
+            {
+                return CameraRoi.Default;
+            }
         }
 
         /// <summary>
@@ -88,11 +210,13 @@ namespace MatjesImager.Hardware
         /// <summary>
         /// Starts the idle scan with fixed, user-set positions
         /// </summary>
-        /// <param name="frameRateHz">The camera frame rate</param>
+        /// <param name="frameRateHz">The camera frame rate, at most MaxFrameRateFor the ROI</param>
         /// <param name="hardware_ai_processor">If not null, consumer of the piezo read-back during the scan</param>
-        public void StartIdleScan(int frameRateHz, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor=null)
+        /// <param name="roi">The camera ROI for this scan only, or null for the stored ROI</param>
+        public void StartIdleScan(int frameRateHz, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor=null, CameraRoi? roi = null)
         {
-            StartScan(frameRateHz, hardware_ai_processor, null, () => ScanHead.StartIdleScan(frameRateHz), MicroscopeMode.Preview);
+            StartScan(frameRateHz, roi ?? Roi, hardware_ai_processor, camera => camera.SetNominalFrameRate(frameRateHz),
+                () => ScanHead.StartIdleScan(frameRateHz), MicroscopeMode.Preview);
         }
 
         /// <summary>
@@ -102,7 +226,7 @@ namespace MatjesImager.Hardware
         /// <param name="hardware_ai_processor">If not null, consumer of the piezo read-back during the scan</param>
         public void StartVolumeScan(VolumeScanParams scanParams, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor = null)
         {
-            StartScan(scanParams.CameraFrameRate, hardware_ai_processor,
+            StartScan(scanParams.CameraFrameRate, Roi, hardware_ai_processor,
                 camera => camera.ConfigureVolumeScan(scanParams.FramesPerVolume, scanParams.CameraFrameRate),
                 () => ScanHead.StartZScan(scanParams), MicroscopeMode.VolumeScan);
         }
@@ -111,17 +235,22 @@ namespace MatjesImager.Hardware
         /// Arms the camera, starts the optional analog-in reads and then the scan head, whose counter triggers everything.
         /// On failure all hardware that was started is stopped again
         /// </summary>
-        private void StartScan(int frameRateHz, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor, Action<CameraStream>? configureCamera,
+        private void StartScan(int frameRateHz, CameraRoi roi, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor, Action<CameraStream>? configureCamera,
             Action startScanHead, MicroscopeMode mode)
         {
             if (IsRunning)
                 throw new InvalidOperationException("Cannot start new scan while microscope is running");
+            int maxFrameRate = MaxFrameRateFor(roi);
+            if (frameRateHz > maxFrameRate)
+                throw new FrameRateTooHighException(frameRateHz, maxFrameRate);
             try
             {
-                Camera = new CameraStream();
+                Camera = new CameraStream(roi);
                 configureCamera?.Invoke(Camera);
                 // Camera has to be armed before the scanhead starts the trigger counter
                 Camera.Start();
+                LastCameraTiming = Camera.Timing;
+                RunningRoi = Camera.Roi;
                 if (hardware_ai_processor != null)
                 {
                     // TODO: It is not ideal that we compute sampleRate in multiple places. Ideally this should be queriable from ScanControl, which however currently only computes this value after starting!
@@ -167,6 +296,7 @@ namespace MatjesImager.Hardware
             HardwareRead = null;
             Camera?.Dispose();
             Camera = null;
+            RunningRoi = null;
         }
 
         #region IDisposable

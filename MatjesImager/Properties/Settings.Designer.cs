@@ -353,5 +353,85 @@ namespace MatjesImager.Properties {
                 this["AICounter"] = value;
             }
         }
+        
+        /// <summary>
+        /// Camera ROI: first sensor column read out (multiple of 4)
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Camera ROI: first sensor column read out (multiple of 4)")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public int CameraRoiX {
+            get {
+                return ((int)(this["CameraRoiX"]));
+            }
+            set {
+                this["CameraRoiX"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Camera ROI: first sensor row read out (multiple of 4)
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Camera ROI: first sensor row read out (multiple of 4)")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("160")]
+        public int CameraRoiY {
+            get {
+                return ((int)(this["CameraRoiY"]));
+            }
+            set {
+                this["CameraRoiY"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Camera ROI: number of sensor columns read out (multiple of 4)
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Camera ROI: number of sensor columns read out (multiple of 4)")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2304")]
+        public int CameraRoiWidth {
+            get {
+                return ((int)(this["CameraRoiWidth"]));
+            }
+            set {
+                this["CameraRoiWidth"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Camera ROI: number of sensor rows read out (multiple of 4). Fewer rows allow faster frame rates
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Camera ROI: number of sensor rows read out (multiple of 4). Fewer rows allow faster frame rates")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2048")]
+        public int CameraRoiHeight {
+            get {
+                return ((int)(this["CameraRoiHeight"]));
+            }
+            set {
+                this["CameraRoiHeight"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("100")]
+        public int MaxScanFrameRateHz {
+            get {
+                return ((int)(this["MaxScanFrameRateHz"]));
+            }
+            set {
+                this["MaxScanFrameRateHz"] = value;
+            }
+        }
     }
 }

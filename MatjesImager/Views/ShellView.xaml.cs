@@ -21,6 +21,21 @@ namespace MatjesImager.Views
             _viewModel = this.ViewModel.Source as ShellViewModel;
         }
 
+        private void Image_MouseDown(object sender, EZImageMouseButtonEventArgs e)
+        {
+            _viewModel?.SelectedStep?.ImageMouseDown(e.XPositionInSourcePixels, e.YPositionInSourcePixels);
+        }
+
+        private void Image_MouseMove(object sender, EZImageMouseButtonEventArgs e)
+        {
+            _viewModel?.SelectedStep?.ImageMouseMove(e.XPositionInSourcePixels, e.YPositionInSourcePixels);
+        }
+
+        private void Image_MouseUp(object sender, EZImageMouseButtonEventArgs e)
+        {
+            _viewModel?.SelectedStep?.ImageMouseUp(e.XPositionInSourcePixels, e.YPositionInSourcePixels);
+        }
+
         protected override void WindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             _viewModel?.Dispose();
