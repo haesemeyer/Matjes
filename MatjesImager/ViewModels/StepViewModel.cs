@@ -101,6 +101,11 @@ namespace MatjesImager.ViewModels
             IsActive = false;
         }
 
+        /// <summary>
+        /// While true the shell keeps this step selected, e.g. while an experiment is recording. Raise PropertyChanged when it changes
+        /// </summary>
+        public virtual bool LocksNavigation => false;
+
         protected virtual void OnActivated() { }
 
         protected virtual void OnDeactivated() { }

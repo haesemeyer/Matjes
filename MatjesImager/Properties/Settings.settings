@@ -80,5 +80,20 @@
     <Setting Name="MaxScanFrameRateHz" Description="Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">100</Value>
     </Setting>
+    <Setting Name="ExperimentDestination" Description="Folder in which each experiment creates its own subfolder" Type="System.String" Scope="User">
+      <Value Profile="(Default)"></Value>
+    </Setting>
+    <Setting Name="ExperimentExperimenter" Description="Experimenter name entered for the last experiment" Type="System.String" Scope="User">
+      <Value Profile="(Default)"></Value>
+    </Setting>
+    <Setting Name="RecordingBufferMegabytes" Description="Memory for frames waiting to be written during experiments. When it is full, frames are saved as blank pages so that the plane order holds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">4096</Value>
+    </Setting>
+    <Setting Name="RecordingCameraBufferFrames" Description="Number of frames in the camera's own ring buffer during experiments. Frames that are overwritten before they are saved are written as blank pages" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">64</Value>
+    </Setting>
+    <Setting Name="RecordingMaxFileMegabytes" Description="Experiment TIFF files are split at whole volumes so that each stays below this size" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2000</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

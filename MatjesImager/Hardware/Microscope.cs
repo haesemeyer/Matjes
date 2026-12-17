@@ -7,9 +7,9 @@ using System.Text;
 namespace MatjesImager.Hardware
 {
     /// <summary>
-    /// What the microscope is currently doing
+    /// What the microscope is currently doing. Recording is a volume scan whose frames are saved
     /// </summary>
-    public enum MicroscopeMode { Off = 0, Preview = 1, VolumeScan = 2 }
+    public enum MicroscopeMode { Off = 0, Preview = 1, VolumeScan = 2, Recording = 3 }
 
     /// <summary>
     /// Thrown when a scan is started faster than the camera ROI and scan hardware allow
@@ -224,11 +224,19 @@ namespace MatjesImager.Hardware
         /// </summary>
         /// <param name="scanParams">The scan parameters</param>
         /// <param name="hardware_ai_processor">If not null, consumer of the piezo read-back during the scan</param>
-        public void StartVolumeScan(VolumeScanParams scanParams, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor = null)
+        /// <param name="frameSink">If not null, receives every camera frame in order (e.g. to save it) and the microscope reports Recording mode</param>
+        /// <param name="cameraBufferFrames">Frames in the camera's ring buffer, which absorbs stalls of the frame sink</param>
+        public void StartVolumeScan(VolumeScanParams scanParams, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor = null,
+            IFrameSink? frameSink = null, int cameraBufferFrames = CameraStream.DefaultBufferFrames)
         {
             StartScan(scanParams.CameraFrameRate, Roi, hardware_ai_processor,
-                camera => camera.ConfigureVolumeScan(scanParams.FramesPerVolume, scanParams.CameraFrameRate),
-                () => ScanHead.StartZScan(scanParams), MicroscopeMode.VolumeScan);
+                camera =>
+                {
+                    camera.ConfigureVolumeScan(scanParams.FramesPerVolume, scanParams.CameraFrameRate);
+                    camera.BufferFrames = cameraBufferFrames;
+                    camera.FrameSink = frameSink;
+                },
+                () => ScanHead.StartZScan(scanParams), frameSink != null ? MicroscopeMode.Recording : MicroscopeMode.VolumeScan);
         }
 
         /// <summary>

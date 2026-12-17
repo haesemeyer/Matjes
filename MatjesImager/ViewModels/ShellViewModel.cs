@@ -24,15 +24,16 @@ namespace MatjesImager.ViewModels
             Roi = new RoiViewModel(Preview);
             ZCalibration = new ZCalibrationViewModel();
             VolumeScan = new VolumeScanViewModel(ZCalibration);
+            Experiment = new ExperimentViewModel(VolumeScan);
             Roi.RoiAccepted += Roi_RoiAccepted;
+            Experiment.PropertyChanged += Step_PropertyChanged;
             Steps = new ObservableCollection<StepViewModel>
             {
                 Preview,
                 Roi,
                 ZCalibration,
                 VolumeScan,
-                new PlaceholderStepViewModel(5, "Experiment", null,
-                    "Running experiments is not built yet."),
+                Experiment,
             };
             if (IsInDesignMode)
             {
@@ -75,6 +76,16 @@ namespace MatjesImager.ViewModels
         public VolumeScanViewModel VolumeScan { get; }
 
         /// <summary>
+        /// The experiment step
+        /// </summary>
+        public ExperimentViewModel Experiment { get; }
+
+        /// <summary>
+        /// False while the selected step does not let the user switch steps, e.g. during an experiment
+        /// </summary>
+        public bool CanChangeStep => _selectedStep?.LocksNavigation != true;
+
+        /// <summary>
         /// The workflow steps in order
         /// </summary>
         public ObservableCollection<StepViewModel> Steps { get; }
@@ -89,9 +100,16 @@ namespace MatjesImager.ViewModels
             {
                 if (value == _selectedStep)
                     return;
+                if (!CanChangeStep)
+                {
+                    // Puts the step list back on the step that holds the navigation lock
+                    RaisePropertyChanged(nameof(SelectedStep));
+                    return;
+                }
                 _selectedStep?.Deactivate();
                 _selectedStep = value;
                 RaisePropertyChanged(nameof(SelectedStep));
+                RaisePropertyChanged(nameof(CanChangeStep));
                 if (value == null)
                     return;
                 if (EnterMode(value.RequiredMode))
@@ -153,6 +171,12 @@ namespace MatjesImager.ViewModels
             }
         }
 
+        private void Step_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(StepViewModel.LocksNavigation))
+                RaisePropertyChanged(nameof(CanChangeStep));
+        }
+
         private void Roi_RoiAccepted(object? sender, EventArgs e)
         {
             VolumeScan.CameraRoiChanged();
@@ -168,6 +192,7 @@ namespace MatjesImager.ViewModels
             {
                 _selectedStep?.Deactivate();
                 Roi.RoiAccepted -= Roi_RoiAccepted;
+                Experiment.PropertyChanged -= Step_PropertyChanged;
                 foreach (var step in Steps)
                     step.Dispose();
                 Positions.Dispose();

@@ -1,0 +1,164 @@
+<UserControl
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:MatjesImager.Views"
+             xmlns:ViewModels="clr-namespace:MatjesImager.ViewModels" x:Class="MatjesImager.Views.ExperimentView"
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="420">
+    <!-- Step panel hosted by the shell. The DataContext is the ExperimentViewModel provided by the shell's step list.
+         The inputs are locked while an experiment runs; the step list is locked as well -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,12,0,4"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,2,8,2"/>
+        </Style>
+        <Style x:Key="Input" TargetType="TextBox">
+            <Setter Property="Margin" Value="0,2"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Margin="10">
+        <TextBlock Text="Experiment" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="White" Text="{Binding StatusMessage}"/>
+
+        <!-- What is entered: locked while recording -->
+        <StackPanel IsEnabled="{Binding IsIdle}">
+            <TextBlock Text="Experiment" Style="{StaticResource SectionHeader}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Name" Style="{StaticResource Label}"
+                           ToolTip="Names the experiment's folder together with the start date and time"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding ExperimentName, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Grid.Row="1" Text="Experimenter" Style="{StaticResource Label}"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding Experimenter, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Grid.Row="2" Text="Comment" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,4,8,2"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding Comment}" Height="50"
+                         TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+            </Grid>
+
+            <TextBlock Text="Subject" Style="{StaticResource SectionHeader}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Type" Style="{StaticResource Label}"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Label}" Text="{Binding SubjectType, Mode=OneWay}"/>
+                <TextBlock Grid.Row="1" Text="Date of birth" Style="{StaticResource Label}"
+                           ToolTip="Day of fertilization. The age in days post fertilization is saved with the experiment"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                    <DatePicker Width="140" Margin="0,2" SelectedDate="{Binding DateOfBirth}"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="8,2,0,2" Text="{Binding AgeText, Mode=OneWay}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Text="Genotype / line" Style="{StaticResource Label}" ToolTip="Optional"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding Genotype}"/>
+            </Grid>
+
+            <TextBlock Text="Recording" Style="{StaticResource SectionHeader}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Destination" Style="{StaticResource Label}"
+                           ToolTip="Each experiment creates its own folder here, named yyyyMMdd_HHmmss_name"/>
+                <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding DestinationFolder}"/>
+                <Button Grid.Row="0" Grid.Column="2" Content="..." Padding="6,0" Margin="4,2,0,2" Click="Browse_Click"/>
+                <TextBlock Grid.Row="1" Text="Duration (min)" Style="{StaticResource Label}"
+                           ToolTip="The experiment stops by itself after this time, rounded up to whole volumes. Stop ends it earlier"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Width="70" HorizontalAlignment="Left" Text="{Binding DurationMinutes}"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- Scan and data estimate -->
+        <TextBlock Text="Volume scan" Style="{StaticResource SectionHeader}"/>
+        <StackPanel Visibility="{Binding HasValidConfig, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock TextWrapping="Wrap">
+                <Run Text="{Binding NumPlanes, Mode=OneWay}"/>
+                <Run Text="planes per volume at"/>
+                <Run Text="{Binding VolumeRateHz, Mode=OneWay, StringFormat={}{0:F2}}"/>
+                <Run Text="volumes per second,"/>
+                <Run Text="{Binding ImageRoi.Width, Mode=OneWay}"/><Run Text=" x "/><Run Text="{Binding ImageRoi.Height, Mode=OneWay}"/>
+                <Run Text="pixels."/>
+            </TextBlock>
+            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                <Run Text="{Binding VolumesToSave, Mode=OneWay}"/>
+                <Run Text="volumes,"/>
+                <Run Text="{Binding ExpectedDataGB, Mode=OneWay, StringFormat={}{0:F1}}"/>
+                <Run Text="GB written at"/>
+                <Run Text="{Binding DataRateMBps, Mode=OneWay, StringFormat={}{0:F0}}"/>
+                <Run Text="MB/s."/>
+                <Run Text="{Binding FreeDiskGB, Mode=OneWay, StringFormat={}{0:F0}}"/>
+                <Run Text="GB free on the destination drive."/>
+            </TextBlock>
+            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontSize="11">
+                <Run Text="The frame buffer holds about"/>
+                <Run Text="{Binding BufferSeconds, Mode=OneWay, StringFormat={}{0:F0}}"/>
+                <Run Text="s of data if the disk stalls. Frames that do not fit are saved as blank pages so that the plane order holds."/>
+            </TextBlock>
+        </StackPanel>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="Orange" Text="{Binding SetupProblem}"
+                   Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}"/>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Start" Padding="12,2" IsEnabled="{Binding CanStart}" Click="Start_Click"/>
+            <Button Content="Stop" Padding="12,2" Margin="8,0,0,0" IsEnabled="{Binding IsRecording}" Click="Stop_Click"
+                    ToolTip="Ends the experiment early. Everything recorded so far is saved"/>
+            <Button Content="Auto contrast" Padding="6,2" Margin="8,0,0,0" IsEnabled="{Binding IsRecording}" Click="AutoContrast_Click"/>
+        </StackPanel>
+
+        <!-- Running experiment -->
+        <StackPanel Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}">
+            <ProgressBar Height="8" Margin="0,8,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+            <TextBlock Margin="0,4,0,0" Text="{Binding ProgressText}"/>
+            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                <Run Text="Writing"/>
+                <Run Text="{Binding WriteRateMBps, Mode=OneWay, StringFormat={}{0:F0}}"/>
+                <Run Text="MB/s,"/>
+                <Run Text="{Binding Backlog, Mode=OneWay}"/>
+                <Run Text="frames waiting ("/><Run Text="{Binding BacklogFraction, Mode=OneWay, StringFormat={}{0:P0}}"/><Run Text=" of the buffer)."/>
+            </TextBlock>
+
+            <TextBlock Text="Shown plane" Style="{StaticResource SectionHeader}"/>
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="220" Minimum="0" Maximum="{Binding MaxDisplayPlane}" Value="{Binding DisplayPlane}" IsSnapToTickEnabled="True" TickFrequency="1"
+                        VerticalAlignment="Center"/>
+                <TextBlock Style="{StaticResource Label}" Margin="8,2,0,2">
+                    <Run Text="{Binding DisplayPlane, Mode=OneWay}"/>
+                    <Run Text="("/><Run Text="{Binding DisplayPlaneMicrons, Mode=OneWay, StringFormat='{}{0:F1} um'}"/><Run Text=")"/>
+                </TextBlock>
+            </StackPanel>
+        </StackPanel>
+        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="OrangeRed" Text="{Binding Warning}"/>
+        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11"
+                   Visibility="{Binding IsFinishing, Converter={StaticResource BoolToVisibility}}"
+                   Text="Finishing: writing the remaining frames and the metadata."/>
+        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11">
+            <Run Text="Saved per experiment: experiment.json (entries, scan, settings), volumes\ (TIFFs for Suite2P with nplanes = planes per volume and fs = volume rate, plus frames.tsv) and piezo_readback.f32."/>
+        </TextBlock>
+    </StackPanel>
+</UserControl>
