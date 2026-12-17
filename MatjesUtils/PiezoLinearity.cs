@@ -63,6 +63,25 @@ namespace MatjesUtils
         public int NumLinearPlanes => FirstLinearPlane < 0 ? 0 : LastLinearPlane - FirstLinearPlane + 1;
 
         /// <summary>
+        /// The first frame of the measured rising (imaging) flank: from here to LastRisingPlane each frame lies deeper than
+        /// the one before. -1 if none
+        /// </summary>
+        public int FirstRisingPlane { get; init; } = -1;
+
+        /// <summary>
+        /// The last frame of the measured rising (imaging) flank, i.e. the deepest frame. -1 if none
+        /// </summary>
+        public int LastRisingPlane { get; init; } = -1;
+
+        /// <summary>
+        /// Indicates that a frame lies outside the measured rising flank, i.e. it is taken during the flyback or while the
+        /// piezo still turns around after it. Such frames image planes out of depth order: after the deepest frame the
+        /// planes wrap back towards the start of the volume
+        /// </summary>
+        /// <param name="plane">Frame index within the volume</param>
+        public bool IsFlybackPlane(int plane) => FirstRisingPlane >= 0 && (plane < FirstRisingPlane || plane > LastRisingPlane);
+
+        /// <summary>
         /// For each frame of the volume the read-back piezo position in microns, averaged over the frame's
         /// exposure and across cycles
         /// </summary>
@@ -190,6 +209,14 @@ namespace MatjesUtils
             while (lastPlane < framesPerVolume - 1 && OnGrid(lastPlane + 1))
                 lastPlane++;
 
+            // Rising flank as measured: grow from the center while each frame stays deeper than the one before.
+            // Frames outside it are on the flyback (or its turnaround) and image planes out of depth order
+            int firstRising = center, lastRising = center;
+            while (firstRising > 0 && planePositions[firstRising - 1] < planePositions[firstRising])
+                firstRising--;
+            while (lastRising < framesPerVolume - 1 && planePositions[lastRising + 1] > planePositions[lastRising])
+                lastRising++;
+
             // Volume-to-volume jitter of the planes inside the window
             double sumSq = 0;
             for (int c = 0; c < cyclesUsed; c++)
@@ -214,6 +241,8 @@ namespace MatjesUtils
                 VelocityMicronsPerSample = spacing / samplesPerFrame,
                 FirstLinearPlane = firstPlane,
                 LastLinearPlane = lastPlane,
+                FirstRisingPlane = firstRising,
+                LastRisingPlane = lastRising,
                 PlanePositionsMicrons = planePositions,
                 CycleAverageCommand = avgCommand,
                 CycleAverageReadback = avgReadback,

@@ -123,6 +123,9 @@
             <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="Orange"
                        Visibility="{Binding KeptPlanesOutsideLinearWindow, Converter={StaticResource BoolToVisibility}}"
                        Text="Some kept planes are outside the linear part, so their spacing is not uniform."/>
+            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="OrangeRed"
+                       Visibility="{Binding KeptPlanesIncludeFlyback, Converter={StaticResource BoolToVisibility}}"
+                       Text="{Binding KeptFlybackWarning}"/>
 
             <!-- Live plane -->
             <TextBlock Text="Shown plane" Style="{StaticResource SectionHeader}"/>
@@ -133,6 +136,9 @@
                     <Run Text="{Binding DisplayPlane, Mode=OneWay}"/>
                     <Run Text="("/><Run Text="{Binding DisplayPlaneMicrons, Mode=OneWay, StringFormat='{}{0:F1} um'}"/><Run Text=")"/>
                 </TextBlock>
+                <TextBlock Style="{StaticResource Label}" Margin="8,2,0,2" Foreground="OrangeRed" Text="flyback"
+                           ToolTip="This frame is taken while the piezo returns to the start of the volume, so it does not follow the depth order"
+                           Visibility="{Binding DisplayPlaneIsFlyback, Converter={StaticResource BoolToVisibility}}"/>
             </StackPanel>
 
             <Button Content="Accept volume scan" Margin="0,12,0,0" Padding="4" IsEnabled="{Binding CanAccept}" Click="Accept_Click"/>

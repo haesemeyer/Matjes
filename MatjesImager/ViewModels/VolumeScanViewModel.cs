@@ -421,9 +421,25 @@ namespace MatjesImager.ViewModels
             ? Result!.PlanePositionsMicrons[LastKeptPlane] - Result.PlanePositionsMicrons[FirstKeptPlane] : double.NaN;
 
         /// <summary>
-        /// Indicates that the kept planes reach outside the linear window, where plane spacing is not uniform
+        /// Indicates that the kept planes reach outside the linear window, where plane spacing is not uniform. False when
+        /// they include flyback frames, which KeptPlanesIncludeFlyback warns about instead
         /// </summary>
-        public bool KeptPlanesOutsideLinearWindow => HasValidResult && (FirstKeptPlane < Result!.FirstLinearPlane || LastKeptPlane > Result.LastLinearPlane);
+        public bool KeptPlanesOutsideLinearWindow => HasValidResult && !KeptPlanesIncludeFlyback
+            && (FirstKeptPlane < Result!.FirstLinearPlane || LastKeptPlane > Result.LastLinearPlane);
+
+        /// <summary>
+        /// Indicates that the kept planes include frames taken during the piezo flyback, which are out of depth order.
+        /// They can still be kept, the user is only warned
+        /// </summary>
+        public bool KeptPlanesIncludeFlyback => HasValidResult && (Result!.IsFlybackPlane(FirstKeptPlane) || Result.IsFlybackPlane(LastKeptPlane));
+
+        /// <summary>
+        /// Warning text naming the measured rising flank when the kept planes include flyback frames
+        /// </summary>
+        public string KeptFlybackWarning => KeptPlanesIncludeFlyback
+            ? $"Some kept planes are taken during the piezo flyback and image planes out of depth order. Frames " +
+              $"{Result!.FirstRisingPlane} - {Result.LastRisingPlane} are on the imaging flank."
+            : "";
 
         /// <summary>
         /// Kept planes as (start, end) in frames from volume start for plotting
@@ -443,6 +459,7 @@ namespace MatjesImager.ViewModels
                 _displayPlane = Math.Clamp(value, 0, MaxPlane);
                 RaisePropertyChanged(nameof(DisplayPlane));
                 RaisePropertyChanged(nameof(DisplayPlaneMicrons));
+                RaisePropertyChanged(nameof(DisplayPlaneIsFlyback));
                 if (IsScanning && lightSheet.Camera != null)
                     lightSheet.Camera.DisplayPlane = _displayPlane;
             }
@@ -453,6 +470,11 @@ namespace MatjesImager.ViewModels
         /// </summary>
         public double DisplayPlaneMicrons => HasValidResult && DisplayPlane < Result!.PlanePositionsMicrons.Length
             ? Result.PlanePositionsMicrons[DisplayPlane] : double.NaN;
+
+        /// <summary>
+        /// Indicates that the displayed frame is taken during the piezo flyback, so it does not follow the depth order
+        /// </summary>
+        public bool DisplayPlaneIsFlyback => HasValidResult && Result!.IsFlybackPlane(DisplayPlane);
 
         /// <summary>
         /// Indicates whether the tested configuration can be accepted: the test found a linear window and the settings did not change since
@@ -586,7 +608,8 @@ namespace MatjesImager.ViewModels
             AcceptedConfig = new VolumeScanConfig(_testedParams!.Value, FirstKeptPlane, LastKeptPlane, Result!.PlanePositionsMicrons);
             State = StepState.Done;
             StateHint = $"Accepted: {NumKeptPlanes} planes per volume at {VolumeRateHz:F2} Hz";
-            StatusMessage = $"Accepted {NumKeptPlanes} planes per volume ({KeptDepthMicrons:F0} um) at {VolumeRateHz:F2} volumes per second.";
+            StatusMessage = $"Accepted {NumKeptPlanes} planes per volume ({KeptDepthMicrons:F0} um) at {VolumeRateHz:F2} volumes per second." +
+                (KeptPlanesIncludeFlyback ? " Some of them are flyback frames, out of depth order." : "");
             ConfigAccepted?.Invoke(this, EventArgs.Empty);
         }
 
@@ -785,9 +808,12 @@ namespace MatjesImager.ViewModels
             RaisePropertyChanged(nameof(NumKeptPlanes));
             RaisePropertyChanged(nameof(KeptDepthMicrons));
             RaisePropertyChanged(nameof(KeptPlanesOutsideLinearWindow));
+            RaisePropertyChanged(nameof(KeptPlanesIncludeFlyback));
+            RaisePropertyChanged(nameof(KeptFlybackWarning));
             RaisePropertyChanged(nameof(KeptStartFrames));
             RaisePropertyChanged(nameof(KeptEndFrames));
             RaisePropertyChanged(nameof(DisplayPlaneMicrons));
+            RaisePropertyChanged(nameof(DisplayPlaneIsFlyback));
             RaisePropertyChanged(nameof(CanAccept));
         }
 
