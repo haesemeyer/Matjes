@@ -545,5 +545,37 @@ namespace MatjesImager.Properties {
                 this["RecordingMaxFileMegabytes"] = value;
             }
         }
+        
+        /// <summary>
+        /// Name shown for light sheet 1 (scan-head 1) describing its role in the preparation, such as Side sheet
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Name shown for light sheet 1 (scan-head 1) describing its role in the preparation, such as Side sheet")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Side sheet")]
+        public string Sheet1Name {
+            get {
+                return ((string)(this["Sheet1Name"]));
+            }
+            set {
+                this["Sheet1Name"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Name shown for light sheet 2 (scan-head 2) describing its role in the preparation, such as Front sheet
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Name shown for light sheet 2 (scan-head 2) describing its role in the preparation, such as Front sheet")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Front sheet")]
+        public string Sheet2Name {
+            get {
+                return ((string)(this["Sheet2Name"]));
+            }
+            set {
+                this["Sheet2Name"] = value;
+            }
+        }
     }
 }

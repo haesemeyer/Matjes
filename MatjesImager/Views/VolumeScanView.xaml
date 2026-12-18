@@ -45,12 +45,15 @@
                 <RowDefinition/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Text="Start (um)" Style="{StaticResource Label}"
-                       ToolTip="Piezo position at the start of the imaging (rising) flank of the sawtooth"/>
+            <TextBlock Grid.Row="0" Text="Start, top (um)" Style="{StaticResource Label}"
+                       ToolTip="Dorsal end of the stack: piezo position at the start of the imaging (rising) flank of the sawtooth. Can be marked from the current piezo position in steps 1 to 3"/>
             <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding StartMicrons}"/>
-            <TextBlock Grid.Row="1" Text="Depth (um)" Style="{StaticResource Label}"
-                       ToolTip="Commanded piezo travel during the imaging flank. The linear part, and so the saved stack, covers less than this"/>
-            <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding DepthMicrons}"/>
+            <TextBlock Grid.Row="1" Text="End, bottom (um)" Style="{StaticResource Label}"
+                       ToolTip="Ventral end of the stack: piezo position at the end of the imaging flank, larger than the start. Can be marked from the current piezo position in steps 1 to 3. The linear part, and so the saved stack, covers less than start to end"/>
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                <TextBox Style="{StaticResource Input}" Text="{Binding EndMicrons}"/>
+                <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" Text="{Binding DepthMicrons, Mode=OneWay, StringFormat='{}{0:F1} um deep'}"/>
+            </StackPanel>
             <TextBlock Grid.Row="2" Text="Plane spacing (um)" Style="{StaticResource Label}"
                        ToolTip="Requested distance between planes. Sets the frames per volume"/>
             <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Input}" Text="{Binding PlaneSpacingMicrons}"/>
