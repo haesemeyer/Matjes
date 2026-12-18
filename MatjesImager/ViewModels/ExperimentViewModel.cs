@@ -115,6 +115,9 @@ namespace MatjesImager.ViewModels
             public required Dictionary<string, object?> Entered { get; init; }
             public required Dictionary<string, object?> Scan { get; init; }
             public CameraTiming? CameraTiming { get; set; }
+            /// <summary>The frame and sample rates the hardware actually generated, 0 if unknown</summary>
+            public double ActualFrameRateHz { get; set; }
+            public double ActualSampleRateHz { get; set; }
             public int MissedTriggers { get; set; }
             public long CameraLostFrames { get; set; }
         }
@@ -501,6 +504,8 @@ namespace MatjesImager.ViewModels
             {
                 lightSheet.StartVolumeScan(config.ScanParams, run.Readback, run.Recorder, Math.Max(8, Settings.Default.RecordingCameraBufferFrames));
                 run.CameraTiming = lightSheet.LastCameraTiming;
+                run.ActualFrameRateHz = lightSheet.ScanHead.ActualFrameRateHz;
+                run.ActualSampleRateHz = lightSheet.ScanHead.ActualSampleRateHz;
                 if (lightSheet.RunningRoi is CameraRoi applied && (applied.Width != roi.Width || applied.Height != roi.Height))
                     throw new InvalidOperationException($"The camera applied a {applied.Width} x {applied.Height} ROI instead of {roi.Width} x {roi.Height}.");
             }
@@ -790,7 +795,10 @@ namespace MatjesImager.ViewModels
             int samplesPerFrame = Settings.Default.SamplesPerFrame;
             int averaged = Microscope.HardwareReadSamplesToAverage;
             int frameRate = run.Config.ScanParams.CameraFrameRate;
-            double volumeRate = (double)frameRate / run.Config.ScanParams.FramesPerVolume;
+            // The hardware runs at a whole divisor of its timebase, which can be slightly off the requested whole-number rate
+            double actualFrameRate = run.ActualFrameRateHz > 0 ? run.ActualFrameRateHz : frameRate;
+            double actualSampleRate = run.ActualSampleRateHz > 0 ? run.ActualSampleRateHz : (double)samplesPerFrame * frameRate;
+            double volumeRate = actualFrameRate / run.Config.ScanParams.FramesPerVolume;
             var metadata = new Dictionary<string, object?>
             {
                 ["format_version"] = 1,
@@ -818,6 +826,9 @@ namespace MatjesImager.ViewModels
                     ["line_interval_s"] = run.CameraTiming.LineIntervalSeconds,
                 },
                 ["pixel_type"] = "uint16",
+                ["actual_camera_frame_rate_hz"] = actualFrameRate,
+                ["actual_volume_rate_hz"] = volumeRate,
+                ["actual_sample_rate_hz"] = actualSampleRate,
             };
             foreach (var entry in run.Scan)
                 imaging[entry.Key] = entry.Value;
@@ -842,7 +853,7 @@ namespace MatjesImager.ViewModels
                 {
                     ["file"] = ReadbackFileName,
                     ["format"] = "raw float32 little-endian, volts; NaN where samples were lost",
-                    ["sample_rate_hz"] = (double)samplesPerFrame * frameRate / averaged,
+                    ["sample_rate_hz"] = actualSampleRate / averaged,
                     ["samples_per_frame"] = (double)samplesPerFrame / averaged,
                     ["um_per_volt"] = Settings.Default.PiezoRangeMicrons / Settings.Default.PiezoMaxVolts,
                     ["alignment"] = "sample k starts with scan output sample k * averaged_samples; frame f spans samples f * samples_per_frame to (f + 1) * samples_per_frame",
