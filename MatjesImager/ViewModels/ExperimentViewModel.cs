@@ -746,7 +746,13 @@ namespace MatjesImager.ViewModels
                 ["frame_positions_um"] = config.PlanePositionsMicrons.ToArray(),
                 ["piezo_start_um"] = p.StartMicrons,
                 ["piezo_depth_um"] = p.DepthMicrons,
+                ["piezo_end_um"] = p.StartMicrons + p.DepthMicrons,
                 ["piezo_sawtooth_shape"] = Settings.Default.PiezoSawtoothShape,
+                ["sheet_names"] = new Dictionary<string, object?>
+                {
+                    ["sheet1"] = SheetNames.Sheet1,
+                    ["sheet2"] = SheetNames.Sheet2,
+                },
                 ["sheets_volts"] = new Dictionary<string, object?>
                 {
                     ["sheet1_left"] = head.Sheet1LeftVolts,

@@ -19,12 +19,16 @@ namespace MatjesImager.Views
             InitializeComponent();
         }
 
-        private void Z1Up_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ1(1);
+        private void MarkTop_Click(object sender, RoutedEventArgs e) => Positions?.MarkStackTop();
 
-        private void Z1Down_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ1(-1);
+        private void MarkBottom_Click(object sender, RoutedEventArgs e) => Positions?.MarkStackBottom();
 
-        private void Z2Up_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ2(1);
+        private void Z1Dorsal_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ1Ventral(-1);
 
-        private void Z2Down_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ2(-1);
+        private void Z1Ventral_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ1Ventral(1);
+
+        private void Z2Dorsal_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ2Ventral(-1);
+
+        private void Z2Ventral_Click(object sender, RoutedEventArgs e) => Positions?.NudgeZ2Ventral(1);
     }
 }

@@ -101,5 +101,11 @@
     <Setting Name="RecordingMaxFileMegabytes" Description="Experiment TIFF files are split at whole volumes so that each stays below this size" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">2000</Value>
     </Setting>
+    <Setting Name="Sheet1Name" Description="Name shown for light sheet 1 (scan-head 1) describing its role in the preparation, such as Side sheet" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Side sheet</Value>
+    </Setting>
+    <Setting Name="Sheet2Name" Description="Name shown for light sheet 2 (scan-head 2) describing its role in the preparation, such as Front sheet" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Front sheet</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

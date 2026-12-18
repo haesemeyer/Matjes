@@ -44,8 +44,8 @@
                 <RowDefinition/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Grid.Column="1" Text="Sheet 1" Foreground="DodgerBlue" FontWeight="SemiBold"/>
-            <TextBlock Grid.Row="0" Grid.Column="2" Text="Sheet 2" Foreground="OrangeRed" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Static ViewModels:SheetNames.Sheet1}" Foreground="DodgerBlue" FontWeight="SemiBold"/>
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="{x:Static ViewModels:SheetNames.Sheet2}" Foreground="OrangeRed" FontWeight="SemiBold"/>
             <TextBlock Grid.Row="1" Grid.Column="0" Text="Slope (V/um)" Margin="0,0,8,0"/>
             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Fit1.Slope, StringFormat={}{0:F5}, FallbackValue=-, TargetNullValue=-}"/>
             <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Fit2.Slope, StringFormat={}{0:F5}, FallbackValue=-, TargetNullValue=-}"/>
@@ -103,8 +103,10 @@
                                 <StackPanel Visibility="{Binding IsSet, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Foreground="White" Text="{Binding PiezoMicrons, StringFormat='Piezo: {0:F1} um'}"/>
                                     <TextBlock Foreground="White">
-                                        <Run Text="{Binding Z1Volts, StringFormat='Z1: {0:F3} V', Mode=OneWay}"/>
-                                        <Run Text="{Binding Z2Volts, StringFormat='Z2: {0:F3} V', Mode=OneWay}"/>
+                                        <Run Text="{x:Static ViewModels:SheetNames.Sheet1}"/><Run Text="{Binding Z1Volts, StringFormat=': {0:F3} V', Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock Foreground="White">
+                                        <Run Text="{x:Static ViewModels:SheetNames.Sheet2}"/><Run Text="{Binding Z2Volts, StringFormat=': {0:F3} V', Mode=OneWay}"/>
                                     </TextBlock>
                                     <TextBlock Foreground="White">
                                         <Run Text="Residual (um):"/>
