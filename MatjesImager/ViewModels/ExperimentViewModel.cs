@@ -291,6 +291,8 @@ namespace MatjesImager.ViewModels
                     return "Accept a volume scan (step 4) first.";
                 if (_volumeScan.State != StepState.Done)
                     return "The volume scan (step 4) no longer matches its settings, calibration or camera ROI. Test and accept it again.";
+                if (Config.ScanParams.CameraFrameRate > lightSheet.MaxFrameRateHz)
+                    return $"The scan runs at {Config.ScanParams.CameraFrameRate} Hz, the camera ROI and sheet extents now allow at most {lightSheet.MaxFrameRateHz} Hz. Narrow the sheets (step 1) to at most {Microscope.SheetLimits.MaxExtentVolts(Config.ScanParams.CameraFrameRate):F2} V or test and accept a slower scan.";
                 if (string.IsNullOrWhiteSpace(ExperimentName))
                     return "Enter an experiment name.";
                 if (string.IsNullOrWhiteSpace(Experimenter))

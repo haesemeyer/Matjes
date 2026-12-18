@@ -89,6 +89,14 @@
             <Run Text="{Binding Source={x:Static ViewModels:RoiViewModel.ScanHardwareMaxFrameRateHz}, Mode=OneWay}"/>
             <Run Text="Hz), not by the camera."/>
         </TextBlock>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="Orange"
+                   Visibility="{Binding IsLimitedBySheets, Converter={StaticResource BoolToVisibility}}">
+            <Run Text="Limited by the sheet extents: the widest sheet ("/>
+            <Run Text="{Binding SheetExtentVolts, Mode=OneWay, StringFormat={}{0:F2}}"/>
+            <Run Text="V) allows at most"/>
+            <Run Text="{Binding SheetMaxFrameRateHz, Mode=OneWay}"/>
+            <Run Text="Hz. Narrow the sheets in the position controls for faster scans."/>
+        </TextBlock>
         <TextBlock Margin="0,4,0,0" FontSize="11" TextWrapping="Wrap"
                    Text="Calculated for the Fusion in fast scan, synchronous readout: (rows + 5) x 4.868 us per frame. Columns do not change the frame rate. Click a row count to use it."/>
         <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding RowRates}">

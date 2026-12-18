@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="MatjesImager.Properties" GeneratedClassName="Settings">
   <Profiles />
   <Settings>
@@ -77,8 +77,14 @@
     <Setting Name="CameraRoiHeight" Description="Camera ROI: number of sensor rows read out (multiple of 4). Fewer rows allow faster frame rates" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">2048</Value>
     </Setting>
-    <Setting Name="MaxScanFrameRateHz" Description="Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">100</Value>
+    <Setting Name="MaxScanFrameRateHz" Description="Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate). Smaller ROIs and narrower sheets (SheetExtentLimits) only allow faster scans up to this rate" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">300</Value>
+    </Setting>
+    <Setting Name="SheetExtentLimits" Description="Widest safe galvo sheet sweep (total volts, right minus left edge) by camera frame rate, as 'Hz:V' points separated by ';' with '.' decimals, measured at SheetExtentLimitsSweepsPerFrame. Interpolated log-log between points; below the first point its extent applies, above the last point no scan is allowed" Type="System.String" Scope="User">
+      <Value Profile="(Default)">100:6; 200:1.5; 300:0.7</Value>
+    </Setting>
+    <Setting Name="SheetExtentLimitsSweepsPerFrame" Description="Galvo sweeps per camera frame at which SheetExtentLimits was measured. The limits are applied to the galvo sweep rate, so they hold if SweepsPerFrame changes" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">4</Value>
     </Setting>
     <Setting Name="ExperimentDestination" Description="Folder in which each experiment creates its own subfolder" Type="System.String" Scope="User">
       <Value Profile="(Default)"></Value>

@@ -238,7 +238,7 @@ namespace MatjesImager.ViewModels
         public int FrameRateHz => Math.Max(1, (int)Math.Round(FramesPerVolume * RequestedVolumeRateHz));
 
         /// <summary>
-        /// The highest camera frame rate a volume scan may use with the current camera ROI (step 2) and scan hardware limit
+        /// The highest camera frame rate a volume scan may use with the current camera ROI (step 2), scan hardware limit and sheet extents (step 1)
         /// </summary>
         public int MaxFrameRateHz => lightSheet.MaxFrameRateHz;
 
@@ -266,7 +266,8 @@ namespace MatjesImager.ViewModels
                 if (StartMicrons + DepthMicrons > PiezoRangeMicrons)
                     return $"The stack ends at {StartMicrons + DepthMicrons:F0} um, beyond the piezo range of {PiezoRangeMicrons:F0} um.";
                 if (FrameRateHz > MaxFrameRateHz)
-                    return $"Needs {FrameRateHz} frames per second, the camera ROI and scan hardware allow at most {MaxFrameRateHz}. Lower the volume rate, increase the plane spacing, reduce the depth or use fewer camera rows (step 2).";
+                    return $"Needs {FrameRateHz} frames per second, the camera ROI, scan hardware and sheet extents allow at most {MaxFrameRateHz}. Lower the volume rate, increase the plane spacing, reduce the depth, use fewer camera rows (step 2) or narrower sheets (step 1)."
+                        + (lightSheet.SheetMaxFrameRateHz < FrameRateHz ? $" The widest sheet ({lightSheet.ScanHead.MaxSheetExtentVolts:F2} V) allows {lightSheet.SheetMaxFrameRateHz} Hz, {FrameRateHz} Hz needs sheets of at most {Microscope.SheetLimits.MaxExtentVolts(FrameRateHz):F2} V." : "");
                 return "";
             }
         }
@@ -856,7 +857,7 @@ namespace MatjesImager.ViewModels
             else if (AcceptedConfig.ScanParams.CameraFrameRate > MaxFrameRateHz)
             {
                 State = StepState.NeedsAttention;
-                StateHint = $"The camera ROI (step 2) now allows at most {MaxFrameRateHz} frames per second. Change the settings, test and accept again";
+                StateHint = $"The camera ROI (step 2) and sheet extents (step 1) now allow at most {MaxFrameRateHz} frames per second. Change the settings, test and accept again";
             }
             else
             {

@@ -103,7 +103,22 @@ namespace MatjesImager.ViewModels
             RowRates = _tableRows.Select(rows => new RowRate(rows, FusionTiming.MaxFrameRateHz(rows),
                 Microscope.MaxFrameRateFor(new CameraRoi(0, 0, FusionTiming.SensorWidth, rows)))).ToList();
             UpdateState();
+            lightSheet.PropertyChanged += LightSheet_PropertyChanged;
             StatusMessage = "Drag a rectangle on the full-sensor image or type the ROI, then press Accept. Fewer rows allow faster frame rates.";
+        }
+
+        /// <summary>
+        /// Follows the sheet extents in the position controls, which limit the frame rate
+        /// </summary>
+        private void LightSheet_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(Microscope.SheetMaxFrameRateHz))
+                return;
+            RaisePropertyChanged(nameof(MaxFrameRateHz));
+            RaisePropertyChanged(nameof(SheetMaxFrameRateHz));
+            RaisePropertyChanged(nameof(IsLimitedBySheets));
+            RaisePropertyChanged(nameof(SheetExtentVolts));
+            UpdateState();
         }
 
         /// <summary>
@@ -132,6 +147,7 @@ namespace MatjesImager.ViewModels
                 RaisePropertyChanged(nameof(CalculatedMinFrameIntervalMs));
                 RaisePropertyChanged(nameof(MaxFrameRateHz));
                 RaisePropertyChanged(nameof(IsLimitedByScanHardware));
+                RaisePropertyChanged(nameof(IsLimitedBySheets));
                 UpdateOverlay();
                 UpdateState();
             }
@@ -178,9 +194,24 @@ namespace MatjesImager.ViewModels
         public double CalculatedMinFrameIntervalMs => 1000.0 / CalculatedMaxFrameRateHz;
 
         /// <summary>
-        /// The highest whole-number frame rate scans may use with the edited ROI (camera and scan hardware limit)
+        /// The highest whole-number frame rate scans may use with the edited ROI (camera, scan hardware and sheet extent limit)
         /// </summary>
-        public int MaxFrameRateHz => Microscope.MaxFrameRateFor(EditedRoi);
+        public int MaxFrameRateHz => lightSheet.MaxFrameRateWithSheetsFor(EditedRoi);
+
+        /// <summary>
+        /// The highest frame rate the current sheet extents allow
+        /// </summary>
+        public int SheetMaxFrameRateHz => lightSheet.SheetMaxFrameRateHz;
+
+        /// <summary>
+        /// The total sweep of the widest sheet in volts
+        /// </summary>
+        public double SheetExtentVolts => lightSheet.ScanHead.MaxSheetExtentVolts;
+
+        /// <summary>
+        /// Indicates whether the sheet extents rather than the camera or scan hardware limit the frame rate of the edited ROI
+        /// </summary>
+        public bool IsLimitedBySheets => SheetMaxFrameRateHz < Microscope.MaxFrameRateFor(EditedRoi);
 
         /// <summary>
         /// The frame rate limit of the scan hardware from the user settings
@@ -461,7 +492,7 @@ namespace MatjesImager.ViewModels
             else
             {
                 State = StepState.Done;
-                StateHint = $"{AcceptedRoi}, up to {Microscope.MaxFrameRateFor(AcceptedRoi)} frames per second";
+                StateHint = $"{AcceptedRoi}, up to {Microscope.MaxFrameRateFor(AcceptedRoi)} frames per second with narrow enough sheets";
             }
         }
 

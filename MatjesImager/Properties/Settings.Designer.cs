@@ -419,18 +419,50 @@ namespace MatjesImager.Properties {
         }
         
         /// <summary>
-        /// Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate
+        /// Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate). Smaller ROIs and narrower sheets (SheetExtentLimits) only allow faster scans up to this rate
         /// </summary>
         [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Configuration.SettingsDescriptionAttribute("Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate, galvo sweeps = SweepsPerFrame x frame rate). Smaller ROIs only allow faster scans up to this rate")]
+        [global::System.Configuration.SettingsDescriptionAttribute("Highest camera frame rate the scan hardware may run at (AO sample rate = SamplesPerFrame x frame rate). Smaller ROIs and narrower sheets (SheetExtentLimits) only allow faster scans up to this rate")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("100")]
+        [global::System.Configuration.DefaultSettingValueAttribute("300")]
         public int MaxScanFrameRateHz {
             get {
                 return ((int)(this["MaxScanFrameRateHz"]));
             }
             set {
                 this["MaxScanFrameRateHz"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Widest safe galvo sheet sweep (total volts, right minus left edge) by camera frame rate, as 'Hz:V' points separated by ';' with '.' decimals, measured at SheetExtentLimitsSweepsPerFrame. Interpolated log-log between points; below the first point its extent applies, above the last point no scan is allowed
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Widest safe galvo sheet sweep (total volts, right minus left edge) by camera frame rate, as 'Hz:V' points separated by ';' with '.' decimals, measured at SheetExtentLimitsSweepsPerFrame. Interpolated log-log between points; below the first point its extent applies, above the last point no scan is allowed")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("100:6; 200:1.5; 300:0.7")]
+        public string SheetExtentLimits {
+            get {
+                return ((string)(this["SheetExtentLimits"]));
+            }
+            set {
+                this["SheetExtentLimits"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Galvo sweeps per camera frame at which SheetExtentLimits was measured. The limits are applied to the galvo sweep rate, so they hold if SweepsPerFrame changes
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Galvo sweeps per camera frame at which SheetExtentLimits was measured. The limits are applied to the galvo sweep rate, so they hold if SweepsPerFrame changes")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("4")]
+        public int SheetExtentLimitsSweepsPerFrame {
+            get {
+                return ((int)(this["SheetExtentLimitsSweepsPerFrame"]));
+            }
+            set {
+                this["SheetExtentLimitsSweepsPerFrame"] = value;
             }
         }
         

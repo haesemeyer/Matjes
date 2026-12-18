@@ -34,7 +34,7 @@
             <Run Text="{Binding FrameRateHz, Mode=OneWay}"/>
             <Run Text="Hz; the display shows about"/>
             <Run Text="{Binding Source={x:Static ViewModels:PreviewViewModel.DisplayRateHz}, Mode=OneWay}"/>
-            <Run Text="frames per second. The camera ROI (step 2) allows at most"/>
+            <Run Text="frames per second. The camera ROI (step 2) and the sheet extents allow at most"/>
             <Run Text="{Binding MaxFrameRateHz, Mode=OneWay}"/>
             <Run Text="Hz."/>
         </TextBlock>
