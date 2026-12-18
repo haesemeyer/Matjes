@@ -25,6 +25,9 @@
         <DataTemplate DataType="{x:Type ViewModels:VolumeScanViewModel}">
             <local:VolumeScanView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type ViewModels:ExperimentViewModel}">
+            <local:ExperimentView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type ViewModels:PlaceholderStepViewModel}">
             <StackPanel Margin="10">
                 <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"/>
@@ -50,7 +53,8 @@
         <!-- Step list and the shared position controls -->
         <ScrollViewer Grid.Row="0" Grid.Column="0" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="10">
-                <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}" Background="DimGray" BorderThickness="0">
+                <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}" Background="DimGray" BorderThickness="0"
+                         IsEnabled="{Binding CanChangeStep}" ToolTipService.ShowOnDisabled="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type ViewModels:StepViewModel}">
                             <Grid Width="190" Margin="0,3" ToolTip="{Binding StateHint}">

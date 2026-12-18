@@ -433,5 +433,85 @@ namespace MatjesImager.Properties {
                 this["MaxScanFrameRateHz"] = value;
             }
         }
+        
+        /// <summary>
+        /// Folder in which each experiment creates its own subfolder
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Folder in which each experiment creates its own subfolder")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string ExperimentDestination {
+            get {
+                return ((string)(this["ExperimentDestination"]));
+            }
+            set {
+                this["ExperimentDestination"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Experimenter name entered for the last experiment
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Experimenter name entered for the last experiment")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string ExperimentExperimenter {
+            get {
+                return ((string)(this["ExperimentExperimenter"]));
+            }
+            set {
+                this["ExperimentExperimenter"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Memory for frames waiting to be written during experiments. When it is full, frames are saved as blank pages so that the plane order holds
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Memory for frames waiting to be written during experiments. When it is full, frames are saved as blank pages so that the plane order holds")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("4096")]
+        public int RecordingBufferMegabytes {
+            get {
+                return ((int)(this["RecordingBufferMegabytes"]));
+            }
+            set {
+                this["RecordingBufferMegabytes"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Number of frames in the camera's own ring buffer during experiments. Frames that are overwritten before they are saved are written as blank pages
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Number of frames in the camera's own ring buffer during experiments. Frames that are overwritten before they are saved are written as blank pages")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("64")]
+        public int RecordingCameraBufferFrames {
+            get {
+                return ((int)(this["RecordingCameraBufferFrames"]));
+            }
+            set {
+                this["RecordingCameraBufferFrames"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Experiment TIFF files are split at whole volumes so that each stays below this size
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Experiment TIFF files are split at whole volumes so that each stays below this size")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2000")]
+        public int RecordingMaxFileMegabytes {
+            get {
+                return ((int)(this["RecordingMaxFileMegabytes"]));
+            }
+            set {
+                this["RecordingMaxFileMegabytes"] = value;
+            }
+        }
     }
 }

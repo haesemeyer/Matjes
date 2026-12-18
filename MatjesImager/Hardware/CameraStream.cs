@@ -64,6 +64,12 @@ namespace MatjesImager.Hardware
 
         private CameraTiming? _timing;
 
+        private IFrameSink? _frameSink;
+
+        private int _bufferFrames = DefaultBufferFrames;
+
+        private long _lostFrames = 0;
+
         #endregion
 
         #region Constants
@@ -74,6 +80,17 @@ namespace MatjesImager.Hardware
         /// exposed during z samples [n * SamplesPerFrame, (n + 1) * SamplesPerFrame). Change this if the rig shows an offset
         /// </summary>
         public const int FirstFrameNumber = 0;
+
+        /// <summary>
+        /// Frames in the camera's ring buffer unless BufferFrames is set
+        /// </summary>
+        public const int DefaultBufferFrames = 10;
+
+        /// <summary>
+        /// Frames this close to being overwritten in the camera's ring buffer count as lost rather than being handed to the
+        /// frame sink, since the camera could overwrite them while they are copied
+        /// </summary>
+        private const int _overwriteMarginFrames = 3;
 
         #endregion
 
@@ -191,8 +208,46 @@ namespace MatjesImager.Hardware
         }
 
         /// <summary>
-        /// Frames the camera delivered but that were not processed because processing fell behind.
-        /// These do not affect the plane assignment
+        /// Receives every frame in order, also those the display skips (see IFrameSink). Set before Start, null for none
+        /// </summary>
+        public IFrameSink? FrameSink
+        {
+            get { return _frameSink; }
+            set
+            {
+                if (_isAcquiring)
+                    throw new InvalidOperationException("Cannot change the frame sink while camera acquisition is running");
+                _frameSink = value;
+            }
+        }
+
+        /// <summary>
+        /// The number of frames in the camera's ring buffer. A frame sink only gets frames that are still in the buffer when it
+        /// catches up, so larger buffers absorb longer stalls. Set before Start
+        /// </summary>
+        public int BufferFrames
+        {
+            get { return _bufferFrames; }
+            set
+            {
+                if (_isAcquiring)
+                    throw new InvalidOperationException("Cannot change the camera buffer while camera acquisition is running");
+                ArgumentOutOfRangeException.ThrowIfLessThan(value, _overwriteMarginFrames + 2);
+                _bufferFrames = value;
+            }
+        }
+
+        /// <summary>
+        /// Frames that were overwritten in the camera buffer before they could be handed to the frame sink. Always 0 without a sink
+        /// </summary>
+        public long LostFrames
+        {
+            get { return Interlocked.Read(ref _lostFrames); }
+        }
+
+        /// <summary>
+        /// Frames the camera delivered but that were not processed for display because processing fell behind.
+        /// These do not affect the plane assignment, and a frame sink still receives them (see LostFrames)
         /// </summary>
         public long SkippedFrames
         {
@@ -253,7 +308,7 @@ namespace MatjesImager.Hardware
                 _camera.SetROI(xOffset: _roi.X, yOffset: _roi.Y, width: _roi.Width, height: _roi.Height);
                 _camera.ConfigureHardwareTrigger();
                 ReadAppliedRoiAndTiming();
-                _camera.AllocateBuffer(10);
+                _camera.AllocateBuffer(_bufferFrames);
                 _camera.StartCapture(DcamNative.DCAMCAP_START.SEQUENCE);
                 _isAcquiring = true;
                 _cancellationTokenSource?.Dispose();
@@ -347,6 +402,11 @@ namespace MatjesImager.Hardware
             FrameRate = 0;
             MissedFrames = 0;
             SkippedFrames = 0;
+            Interlocked.Exchange(ref _lostFrames, 0);
+            RaisePropertyChanged(nameof(LostFrames));
+            var sink = _frameSink;
+            // The camera frame count (from 0) of the next frame to hand to the sink
+            long nextForSink = 0;
             double all_deltas = 0;
             double current;
             double last = -1;
@@ -357,9 +417,21 @@ namespace MatjesImager.Hardware
                 {
                     // frameCount is the number of frames captured since the start, also those we did not get to process
                     _camera.GetTransferInfo(out int frameCount, out int newestFrameIndex);
+                    // The wait can also return for a frame that was already handed over while catching up, so only frames
+                    // from nextForSink on are new. The newest is handed over below
+                    bool newestIsNew = frameCount - 1 >= nextForSink;
+                    if (sink != null)
+                    {
+                        // Hand over every frame that arrived since the last one, oldest first
+                        for (long n = nextForSink; n < frameCount - 1; n++)
+                            HandOlderFrameToSink(sink, n, frameCount);
+                    }
                     DcamNative.DCAMBUF_FRAME frame = _camera.LockFrame(newestFrameIndex);
+                    if (sink != null && newestIsNew)
+                        sink.OnFrame(frameCount - 1 - FirstFrameNumber, frame.buf, frame.width, frame.height, frame.rowbytes, Timestamp(frame));
+                    nextForSink = Math.Max(nextForSink, frameCount);
                     ProcessFrame(frame.buf, frame.width, frame.height, frame.rowbytes, frameCount - 1 - FirstFrameNumber, token);
-                    current = frame.timestamp_sec + (double)frame.timestamp_microsec / 1000000.0;
+                    current = Timestamp(frame);
                     if (last > 0)
                     {
                         all_deltas += current - last;
@@ -383,6 +455,31 @@ namespace MatjesImager.Hardware
                     Console.WriteLine("Timeout waiting for frame.");
                 }
             }
+        }
+
+        private static double Timestamp(DcamNative.DCAMBUF_FRAME frame)
+        {
+            return frame.timestamp_sec + (double)frame.timestamp_microsec / 1000000.0;
+        }
+
+        /// <summary>
+        /// Hands a frame that is not the newest to the frame sink, or reports it lost if the camera may have overwritten it
+        /// </summary>
+        /// <param name="n">The frame's camera frame count, from 0</param>
+        /// <param name="frameCount">The number of frames the camera has captured</param>
+        private void HandOlderFrameToSink(IFrameSink sink, long n, int frameCount)
+        {
+            long frameNumber = n - FirstFrameNumber;
+            // Frame n sits in buffer slot n % BufferFrames until frame n + BufferFrames arrives
+            if (frameCount - 1 - n >= _bufferFrames - _overwriteMarginFrames)
+            {
+                Interlocked.Increment(ref _lostFrames);
+                RaisePropertyChanged(nameof(LostFrames));
+                sink.OnFrameLost(frameNumber);
+                return;
+            }
+            DcamNative.DCAMBUF_FRAME frame = _camera!.LockFrame((int)(n % _bufferFrames));
+            sink.OnFrame(frameNumber, frame.buf, frame.width, frame.height, frame.rowbytes, Timestamp(frame));
         }
 
         /// <param name="frameNumber">The number of the frame since the start of the scan, which determines its plane during volume scans</param>
