@@ -90,6 +90,11 @@ namespace MatjesImager.Hardware
         private NationalInstruments.DAQmx.Task? _aoTask_Z;
 
         /// <summary>
+        /// The camera frame rate of the running scan, which limits the sheet extents (see RunningMaxSheetExtentVolts)
+        /// </summary>
+        private int _runningFrameRateHz;
+
+        /// <summary>
         /// The number of sweeps on the sheet generating mirrors to perform per camera frame
         /// </summary>
         private int _sweepsPerFrame;
@@ -185,7 +190,7 @@ namespace MatjesImager.Hardware
         public double Sheet1LeftVolts
         {
             get { return _sheet1LeftVolts; }
-            set { _sheet1LeftVolts = value; RaisePropertyChanged(nameof(Sheet1LeftVolts)); }
+            set { _sheet1LeftVolts = LimitSheetEdge(value, _sheet1RightVolts); RaisePropertyChanged(nameof(Sheet1LeftVolts)); RaisePropertyChanged(nameof(MaxSheetExtentVolts)); }
         }
 
         /// <summary>
@@ -194,7 +199,7 @@ namespace MatjesImager.Hardware
         public double Sheet1RightVolts
         {
             get { return _sheet1RightVolts; }
-            set { _sheet1RightVolts = value; RaisePropertyChanged(nameof(Sheet1RightVolts)); }
+            set { _sheet1RightVolts = LimitSheetEdge(value, _sheet1LeftVolts); RaisePropertyChanged(nameof(Sheet1RightVolts)); RaisePropertyChanged(nameof(MaxSheetExtentVolts)); }
         }
 
         /// <summary>
@@ -203,7 +208,7 @@ namespace MatjesImager.Hardware
         public double Sheet2LeftVolts
         {
             get { return _sheet2LeftVolts; }
-            set { _sheet2LeftVolts = value; RaisePropertyChanged(nameof(Sheet2LeftVolts)); }
+            set { _sheet2LeftVolts = LimitSheetEdge(value, _sheet2RightVolts); RaisePropertyChanged(nameof(Sheet2LeftVolts)); RaisePropertyChanged(nameof(MaxSheetExtentVolts)); }
         }
 
         /// <summary>
@@ -212,8 +217,27 @@ namespace MatjesImager.Hardware
         public double Sheet2RightVolts
         {
             get { return _sheet2RightVolts; }
-            set { _sheet2RightVolts = value; RaisePropertyChanged(nameof(Sheet2RightVolts)); }
+            set { _sheet2RightVolts = LimitSheetEdge(value, _sheet2LeftVolts); RaisePropertyChanged(nameof(Sheet2RightVolts)); RaisePropertyChanged(nameof(MaxSheetExtentVolts)); }
         }
+
+        /// <summary>
+        /// The widest total sweep (right minus left edge, in volts) of the two sheets, which limits the frame rate (see Microscope.SheetLimits)
+        /// </summary>
+        public double MaxSheetExtentVolts => Math.Max(Math.Abs(_sheet1RightVolts - _sheet1LeftVolts), Math.Abs(_sheet2RightVolts - _sheet2LeftVolts));
+
+        /// <summary>
+        /// The camera frame rate the running scan was started with, 0 while stopped
+        /// </summary>
+        public int RunningFrameRateHz
+        {
+            get { return _isRunning ? _runningFrameRateHz : 0; }
+        }
+
+        /// <summary>
+        /// The widest total sweep each sheet may have at the running frame rate, infinite while stopped.
+        /// While a scan runs, sheet edges are held to this so that the galvos are never driven faster than allowed
+        /// </summary>
+        public double RunningMaxSheetExtentVolts => _isRunning ? Microscope.SheetLimits.MaxExtentVolts(_runningFrameRateHz) : double.PositiveInfinity;
 
         /// <summary>
         /// The fixed z-position of the first sheet
@@ -320,6 +344,40 @@ namespace MatjesImager.Hardware
         #endregion
 
         #region Methods
+
+        /// <summary>
+        /// While a scan runs, moves a newly set sheet edge towards the other edge of the same sheet so that the sheet is no wider
+        /// than the running frame rate allows. While stopped the edge is returned unchanged; scans refuse to start with too wide sheets
+        /// </summary>
+        /// <param name="edge">The requested voltage of the edge being set</param>
+        /// <param name="otherEdge">The current voltage of the other edge of the same sheet</param>
+        private double LimitSheetEdge(double edge, double otherEdge)
+        {
+            double maxExtent = RunningMaxSheetExtentVolts;
+            if (Math.Abs(edge - otherEdge) <= maxExtent)
+                return edge;
+            return otherEdge + Math.Sign(edge - otherEdge) * maxExtent;
+        }
+
+        /// <summary>
+        /// Throws if the current sheets are too wide for a frame rate
+        /// </summary>
+        private void CheckSheetExtents(int frameRateHz)
+        {
+            if (!Microscope.SheetLimits.Allows(MaxSheetExtentVolts, frameRateHz))
+                throw new SheetTooWideException(frameRateHz, MaxSheetExtentVolts, Microscope.SheetLimits.MaxExtentVolts(frameRateHz));
+        }
+
+        /// <summary>
+        /// Sets the running state and frame rate and notifies the properties that depend on them
+        /// </summary>
+        private void SetRunning(bool running, int frameRateHz)
+        {
+            _runningFrameRateHz = frameRateHz;
+            _isRunning = running;
+            RaisePropertyChanged(nameof(RunningFrameRateHz));
+            RaisePropertyChanged(nameof(RunningMaxSheetExtentVolts));
+        }
 
         /// <summary>
         /// Waits on buffer availability on a Daq stream to accomodate a full set of samples
@@ -441,11 +499,12 @@ namespace MatjesImager.Hardware
         {
             if (_isRunning)
                 throw new InvalidOperationException("Invoked StartIdleScan while ScanControl is running");
+            CheckSheetExtents(frameRateHz);
             LoadWaveformSettings();
             _sampleRate = frameRateHz * _samplesPerFrame;
             // For idle scan, to react appropriately fast to user input, we generate new samples every 50 ms
             _samples_to_generate = (int)(_sampleRate / 20);
-            _isRunning = true;
+            SetRunning(true, frameRateHz);
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             NITaskSetup(frameRateHz);
@@ -466,6 +525,7 @@ namespace MatjesImager.Hardware
         {
             if (_isRunning)
                 throw new InvalidOperationException("Invoked StartZScan while ScanControl is running");
+            CheckSheetExtents(scanParams.CameraFrameRate);
             LoadWaveformSettings();
             _sampleRate = scanParams.CameraFrameRate * _samplesPerFrame;
             // Fix our sheet extent to current settings as it is constant during volume scans
@@ -474,7 +534,7 @@ namespace MatjesImager.Hardware
             _z_period_samples = scanParams.FramesPerVolume * _samplesPerFrame;
             // For z-scan there is no direct user control. Generate 250 ms worth of samples ahead of time
             _samples_to_generate = (int)(_sampleRate / 4);
-            _isRunning = true;
+            SetRunning(true, scanParams.CameraFrameRate);
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             NITaskSetup(scanParams.CameraFrameRate);
@@ -539,7 +599,7 @@ namespace MatjesImager.Hardware
             _aoTask_Z = null;
             _sheetWriter = null;
             _zWriter = null;
-            _isRunning = false;
+            SetRunning(false, 0);
         }
 
         /// <summary>

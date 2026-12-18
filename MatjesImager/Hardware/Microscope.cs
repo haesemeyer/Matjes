@@ -17,7 +17,7 @@ namespace MatjesImager.Hardware
     public class FrameRateTooHighException : ArgumentOutOfRangeException
     {
         public FrameRateTooHighException(int requestedHz, int maxHz)
-            : base("frameRateHz", $"{requestedHz} Hz is above the highest frame rate of {maxHz} Hz for the camera ROI and scan hardware.")
+            : base("frameRateHz", $"{requestedHz} Hz is above the highest frame rate of {maxHz} Hz for the camera ROI, scan hardware and sheet extents.")
         {
             MaxFrameRateHz = maxHz;
         }
@@ -26,6 +26,19 @@ namespace MatjesImager.Hardware
         /// The highest allowed frame rate
         /// </summary>
         public int MaxFrameRateHz { get; }
+    }
+
+    /// <summary>
+    /// Thrown when a scan is started with sheets that are wider than the galvos may sweep at its frame rate
+    /// </summary>
+    public class SheetTooWideException : ArgumentOutOfRangeException
+    {
+        public SheetTooWideException(int frameRateHz, double extentVolts, double maxExtentVolts)
+            : base("frameRateHz", maxExtentVolts > 0
+                ? $"At {frameRateHz} Hz the sheets may be at most {maxExtentVolts:F2} V wide, the widest sheet is {extentVolts:F2} V. Narrow the sheets or lower the frame rate."
+                : $"The sheet scan limits (SheetExtentLimits) allow no scan at {frameRateHz} Hz.")
+        {
+        }
     }
 
     public unsafe class Microscope : PropertyChangeNotification, IDisposable
@@ -114,10 +127,52 @@ namespace MatjesImager.Hardware
         /// </summary>
         public static int ScanHardwareMaxFrameRateHz => Math.Max(1, Settings.Default.MaxScanFrameRateHz);
 
+        private static SheetScanLimits? _sheetLimits;
+
+        private static string _sheetLimitsProblem = "";
+
         /// <summary>
-        /// The highest whole-number frame rate for scans with the stored ROI (see MaxFrameRateFor)
+        /// The widest safe sweep of the sheet galvos by frame rate, from the user settings SheetExtentLimits, SheetExtentLimitsSweepsPerFrame
+        /// and SweepsPerFrame. If they cannot be read, the old 100 Hz, 6 V limit applies and SheetLimitsProblem says why
         /// </summary>
-        public int MaxFrameRateHz => MaxFrameRateFor(Roi);
+        public static SheetScanLimits SheetLimits
+        {
+            get
+            {
+                if (_sheetLimits == null)
+                {
+                    int sweepsPerFrame = Math.Max(1, Settings.Default.SweepsPerFrame);
+                    try
+                    {
+                        _sheetLimits = SheetScanLimits.Parse(Settings.Default.SheetExtentLimits, Settings.Default.SheetExtentLimitsSweepsPerFrame, sweepsPerFrame);
+                    }
+                    catch (Exception ex) when (ex is FormatException || ex is ArgumentException)
+                    {
+                        _sheetLimitsProblem = $"The SheetExtentLimits setting could not be used ({ex.Message}), so sheets are limited to {SheetScanLimits.FallbackTable} (Hz:V).";
+                        _sheetLimits = SheetScanLimits.Parse(SheetScanLimits.FallbackTable, sweepsPerFrame, sweepsPerFrame);
+                    }
+                }
+                return _sheetLimits;
+            }
+        }
+
+        /// <summary>
+        /// Why the stored sheet limits were replaced by the fallback, empty if they were used
+        /// </summary>
+        public static string SheetLimitsProblem
+        {
+            get { _ = SheetLimits; return _sheetLimitsProblem; }
+        }
+
+        /// <summary>
+        /// The highest whole-number frame rate the current sheet extents allow (see SheetLimits)
+        /// </summary>
+        public int SheetMaxFrameRateHz => SheetLimits.MaxFrameRateHz(ScanHead.MaxSheetExtentVolts);
+
+        /// <summary>
+        /// The highest whole-number frame rate for scans with the stored ROI and the current sheet extents (see MaxFrameRateWithSheetsFor)
+        /// </summary>
+        public int MaxFrameRateHz => MaxFrameRateWithSheetsFor(Roi);
 
         /// <summary>
         /// The highest camera frame rate (synchronous readout) for an ROI, calculated from the Fusion's readout timing.
@@ -136,6 +191,15 @@ namespace MatjesImager.Hardware
         {
             int camera = Math.Max(1, (int)Math.Floor(CameraMaxFrameRateHz(roi) + _frameRateRoundingToleranceHz));
             return Math.Min(camera, ScanHardwareMaxFrameRateHz);
+        }
+
+        /// <summary>
+        /// The highest whole-number frame rate scans with the given ROI may use with the current sheet extents:
+        /// limited by the camera readout, the scan hardware and the galvo sweep of the widest sheet. 0 if the sheets are too wide for any rate
+        /// </summary>
+        public int MaxFrameRateWithSheetsFor(CameraRoi roi)
+        {
+            return Math.Min(MaxFrameRateFor(roi), SheetMaxFrameRateHz);
         }
 
         /// <summary>
@@ -166,6 +230,7 @@ namespace MatjesImager.Hardware
             ScanHead = new ScanControl();
             _isDesignInstance = designInstance;
             _roi = LoadRoi();
+            ScanHead.PropertyChanged += ScanHead_PropertyChanged;
             // ScanControl does not access hardware on construction so the designer can bind to it.
             // Camera stays null at design time since its display source needs the UI dispatcher set up by App
             if (designInstance)
@@ -173,6 +238,15 @@ namespace MatjesImager.Hardware
             // On first creation of the microscope, zero all analog outputs and set up our piezo controller
             ScanHead.SetAllAOZero();
             PiezoConfig.ConfigurePPC001(Properties.Settings.Default.PiezoSerialNumber);// Set Closed loop, external BNC control and corrected position report on Piezo
+        }
+
+        private void ScanHead_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ScanControl.MaxSheetExtentVolts))
+            {
+                RaisePropertyChanged(nameof(SheetMaxFrameRateHz));
+                RaisePropertyChanged(nameof(MaxFrameRateHz));
+            }
         }
 
         /// <summary>
@@ -210,7 +284,7 @@ namespace MatjesImager.Hardware
         /// <summary>
         /// Starts the idle scan with fixed, user-set positions
         /// </summary>
-        /// <param name="frameRateHz">The camera frame rate, at most MaxFrameRateFor the ROI</param>
+        /// <param name="frameRateHz">The camera frame rate, at most MaxFrameRateWithSheetsFor the ROI</param>
         /// <param name="hardware_ai_processor">If not null, consumer of the piezo read-back during the scan</param>
         /// <param name="roi">The camera ROI for this scan only, or null for the stored ROI</param>
         public void StartIdleScan(int frameRateHz, IAnalogProcessor<Tuple<long, double>>? hardware_ai_processor=null, CameraRoi? roi = null)
@@ -248,7 +322,7 @@ namespace MatjesImager.Hardware
         {
             if (IsRunning)
                 throw new InvalidOperationException("Cannot start new scan while microscope is running");
-            int maxFrameRate = MaxFrameRateFor(roi);
+            int maxFrameRate = MaxFrameRateWithSheetsFor(roi);
             if (frameRateHz > maxFrameRate)
                 throw new FrameRateTooHighException(frameRateHz, maxFrameRate);
             try

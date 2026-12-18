@@ -56,5 +56,16 @@
         <TextBlock Text="Sheet 2"/>
         <Utils:RangeSlider Minimum="-1" Maximum="1" ShowRangeText="True" DefaultLowerValue="0" DefaultUpperValue="0" FineAdjustmentFactor="0.05"
                            LowerValue="{Binding Scanhead.Sheet2LeftVolts}" UpperValue="{Binding Scanhead.Sheet2RightVolts}"/>
+        <TextBlock Margin="0,4,0,0" FontSize="11" TextWrapping="Wrap" Text="{Binding SheetLimitText}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSheetAtRunningLimit}" Value="True">
+                            <Setter Property="Foreground" Value="Orange"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
     </StackPanel>
 </UserControl>

@@ -14,6 +14,46 @@ namespace MatjesImager.ViewModels
     {
         private double _zStepVolts = 0.005;
 
+        public PositionsViewModel()
+        {
+            Scanhead.PropertyChanged += Scanhead_PropertyChanged;
+        }
+
+        private void Scanhead_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ScanControl.MaxSheetExtentVolts) || e.PropertyName == nameof(ScanControl.RunningFrameRateHz)
+                || e.PropertyName == nameof(ScanControl.RunningMaxSheetExtentVolts))
+            {
+                RaisePropertyChanged(nameof(SheetLimitText));
+                RaisePropertyChanged(nameof(IsSheetAtRunningLimit));
+            }
+        }
+
+        /// <summary>
+        /// How the sheet extents limit the frame rate, and while a scan runs, how wide the sheets may be at its frame rate
+        /// </summary>
+        public string SheetLimitText
+        {
+            get
+            {
+                double extent = Scanhead.MaxSheetExtentVolts;
+                int maxHz = Microscope.SheetLimits.MaxFrameRateHz(extent);
+                string text = maxHz > 0
+                    ? $"Widest sheet {extent:F2} V: scans up to {maxHz} Hz."
+                    : $"Widest sheet {extent:F2} V is too wide for any scan.";
+                int runningHz = Scanhead.RunningFrameRateHz;
+                if (runningHz > 0)
+                    text += $" At the running {runningHz} Hz each sheet may span at most {Scanhead.RunningMaxSheetExtentVolts:F2} V; lower the frame rate for wider sheets.";
+                string problem = Microscope.SheetLimitsProblem;
+                return problem == "" ? text : $"{text} {problem}";
+            }
+        }
+
+        /// <summary>
+        /// Indicates whether a sheet is as wide as the running frame rate allows, so that it cannot be widened further
+        /// </summary>
+        public bool IsSheetAtRunningLimit => Scanhead.MaxSheetExtentVolts >= Scanhead.RunningMaxSheetExtentVolts - 1e-6;
+
         /// <summary>
         /// The maximum command voltage of the z-mirrors
         /// </summary>

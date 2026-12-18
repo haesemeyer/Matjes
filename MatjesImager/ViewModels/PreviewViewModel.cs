@@ -68,6 +68,19 @@ namespace MatjesImager.ViewModels
         {
             StatusMessage = "Use the position controls to find the sample and bring both sheets into focus.";
             StateHint = _openHint;
+            lightSheet.PropertyChanged += LightSheet_PropertyChanged;
+        }
+
+        /// <summary>
+        /// Follows the highest frame rate, which changes with the sheet extents in the position controls
+        /// </summary>
+        private void LightSheet_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(Microscope.MaxFrameRateHz))
+                return;
+            RaisePropertyChanged(nameof(MaxFrameRateHz));
+            if (RequestedFrameRateHz > MaxFrameRateHz)
+                RequestedFrameRateHz = MaxFrameRateHz;
         }
 
         #region Properties
@@ -94,7 +107,7 @@ namespace MatjesImager.ViewModels
             get { return _requestedFrameRateHz; }
             set
             {
-                _requestedFrameRateHz = Math.Clamp(value, MinFrameRateHz, MaxFrameRateHz);
+                _requestedFrameRateHz = Math.Clamp(value, MinFrameRateHz, Math.Max(MinFrameRateHz, MaxFrameRateHz));
                 RaisePropertyChanged(nameof(RequestedFrameRateHz));
                 RaisePropertyChanged(nameof(RequestedExposureMs));
                 RaisePropertyChanged(nameof(CanApplyFrameRate));
@@ -102,7 +115,7 @@ namespace MatjesImager.ViewModels
         }
 
         /// <summary>
-        /// The highest preview frame rate with the current camera ROI (step 2) and scan hardware limit
+        /// The highest preview frame rate with the current camera ROI (step 2), scan hardware limit and sheet extents
         /// </summary>
         public int MaxFrameRateHz => lightSheet.MaxFrameRateHz;
 
@@ -146,7 +159,7 @@ namespace MatjesImager.ViewModels
         /// <summary>
         /// (Re)starts the preview at the current frame rate, keeping the display scaling of the previous camera stream.
         /// Used by the shell to enter preview, by this step to change the frame rate and by the ROI step.
-        /// If the ROI does not allow the frame rate, the preview runs at the highest rate it allows
+        /// If the ROI or the sheet extents do not allow the frame rate, the preview runs at the highest rate they allow
         /// </summary>
         /// <param name="roi">The camera ROI for this preview only, or null for the stored ROI</param>
         /// <param name="frameRateHz">The frame rate for this preview only, or null for the preview frame rate</param>
@@ -158,7 +171,7 @@ namespace MatjesImager.ViewModels
                 _imageScaleMin = lightSheet.Camera.ImageScaleMin;
                 _imageScaleMax = lightSheet.Camera.ImageScaleMax;
             }
-            int rate = Math.Min(frameRateHz ?? FrameRateHz, Microscope.MaxFrameRateFor(roi ?? lightSheet.Roi));
+            int rate = Math.Max(1, Math.Min(frameRateHz ?? FrameRateHz, lightSheet.MaxFrameRateWithSheetsFor(roi ?? lightSheet.Roi)));
             lightSheet.Stop();
             lightSheet.StartIdleScan(rate, roi: roi);
             var camera = lightSheet.Camera!;
@@ -181,6 +194,8 @@ namespace MatjesImager.ViewModels
             try
             {
                 int rate = StartPreview();
+                if (rate != FrameRateHz)
+                    FrameRateHz = rate;
                 StatusMessage = $"Preview running at {rate} Hz ({1000.0 / rate:F1} ms exposure).";
             }
             catch (Exception ex)
@@ -252,7 +267,7 @@ namespace MatjesImager.ViewModels
             if (FrameRateHz > MaxFrameRateHz)
             {
                 FrameRateHz = MaxFrameRateHz;
-                StatusMessage = $"The camera ROI allows at most {MaxFrameRateHz} Hz, so the preview frame rate was lowered to that.";
+                StatusMessage = $"The camera ROI and sheet extents allow at most {MaxFrameRateHz} Hz, so the preview frame rate was lowered to that.";
             }
         }
 
