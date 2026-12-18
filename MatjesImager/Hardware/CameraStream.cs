@@ -417,16 +417,19 @@ namespace MatjesImager.Hardware
                 {
                     // frameCount is the number of frames captured since the start, also those we did not get to process
                     _camera.GetTransferInfo(out int frameCount, out int newestFrameIndex);
+                    // The wait can also return for a frame that was already handed over while catching up, so only frames
+                    // from nextForSink on are new. The newest is handed over below
+                    bool newestIsNew = frameCount - 1 >= nextForSink;
                     if (sink != null)
                     {
-                        // Hand over every frame that arrived since the last one, oldest first. The newest is handed over below
+                        // Hand over every frame that arrived since the last one, oldest first
                         for (long n = nextForSink; n < frameCount - 1; n++)
                             HandOlderFrameToSink(sink, n, frameCount);
-                        nextForSink = frameCount;
                     }
                     DcamNative.DCAMBUF_FRAME frame = _camera.LockFrame(newestFrameIndex);
-                    if (sink != null)
+                    if (sink != null && newestIsNew)
                         sink.OnFrame(frameCount - 1 - FirstFrameNumber, frame.buf, frame.width, frame.height, frame.rowbytes, Timestamp(frame));
+                    nextForSink = Math.Max(nextForSink, frameCount);
                     ProcessFrame(frame.buf, frame.width, frame.height, frame.rowbytes, frameCount - 1 - FirstFrameNumber, token);
                     current = Timestamp(frame);
                     if (last > 0)

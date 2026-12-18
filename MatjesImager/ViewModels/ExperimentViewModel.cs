@@ -1,4 +1,4 @@
-using MatjesImager.Hardware;
+﻿using MatjesImager.Hardware;
 using MatjesImager.Properties;
 using MatjesUtils;
 using System;
@@ -629,7 +629,9 @@ namespace MatjesImager.ViewModels
             if (run.MissedTriggers > 0)
                 problems.Add($"the camera missed about {run.MissedTriggers} triggers, which shifts the plane assignment of later frames");
             if (run.Recorder.OutOfOrderFrames > 0)
-                problems.Add($"{run.Recorder.OutOfOrderFrames} frames arrived out of order");
+                problems.Add($"{run.Recorder.OutOfOrderFrames} frame numbers were skipped (saved as blank pages)");
+            if (run.Recorder.RepeatedFrames > 0)
+                problems.Add($"{run.Recorder.RepeatedFrames} frames arrived twice or out of order and were ignored");
             if (run.Readback.MissingSamples > 0 || run.Readback.Error != null)
                 problems.Add("piezo read-back samples were lost" + (run.Readback.Error != null ? $" ({run.Readback.Error.Message})" : ""));
             return problems;
@@ -865,7 +867,8 @@ namespace MatjesImager.ViewModels
                 ["frames_lost_in_camera_buffer"] = run.Writer.LostFrames,
                 ["frames_dropped_disk_too_slow"] = run.Writer.DroppedFrames,
                 ["camera_missed_triggers_estimate"] = run.MissedTriggers,
-                ["frames_out_of_order"] = run.Recorder.OutOfOrderFrames,
+                ["frames_skipped"] = run.Recorder.OutOfOrderFrames,
+                ["frames_repeated_ignored"] = run.Recorder.RepeatedFrames,
                 ["readback_samples"] = run.Readback.NumWritten,
                 ["readback_missing_samples"] = run.Readback.MissingSamples,
                 ["write_error"] = run.Writer.Error?.Message,

@@ -1,4 +1,4 @@
-using MatjesUtils;
+﻿using MatjesUtils;
 using System;
 using System.Threading;
 
@@ -26,6 +26,8 @@ namespace MatjesImager.Hardware
         private long _lastFrameNumber = -1;
 
         private long _outOfOrderFrames = 0;
+
+        private long _repeatedFrames = 0;
 
         /// <param name="writer">Receives the kept planes</param>
         /// <param name="config">The accepted volume scan with the planes to keep</param>
@@ -60,12 +62,19 @@ namespace MatjesImager.Hardware
         public bool IsComplete => VolumesSaved >= _volumesToSave;
 
         /// <summary>
-        /// Frames that did not follow the previous one. Should stay 0; anything else means the plane assignment in the files is off
+        /// Frame numbers that were skipped. Kept planes among them are saved as blank pages, so the plane order holds. Should stay 0
         /// </summary>
         public long OutOfOrderFrames => Interlocked.Read(ref _outOfOrderFrames);
 
+        /// <summary>
+        /// Frames handed over again, or out of order, which are ignored. Should stay 0
+        /// </summary>
+        public long RepeatedFrames => Interlocked.Read(ref _repeatedFrames);
+
         public void OnFrame(long frameNumber, IntPtr pixels, int width, int height, int rowBytes, double timestampSec)
         {
+            if (!InOrder(frameNumber))
+                return;
             if (!Accept(frameNumber, out long volume, out int plane))
                 return;
             if (width != _writer.Width || height != _writer.Height)
@@ -80,10 +89,39 @@ namespace MatjesImager.Hardware
 
         public void OnFrameLost(long frameNumber)
         {
+            if (!InOrder(frameNumber))
+                return;
             if (!Accept(frameNumber, out long volume, out int plane))
                 return;
             _writer.AddLostFrame(frameNumber, volume, plane - _firstPlane);
             VolumeDone(plane);
+        }
+
+        /// <summary>
+        /// Ignores frames that were already handed over, and fills skipped kept planes with blank pages, so that every page
+        /// in the files stays at its plane
+        /// </summary>
+        /// <returns>False if the frame is to be ignored</returns>
+        private bool InOrder(long frameNumber)
+        {
+            if (frameNumber < 0)
+                return false;
+            if (frameNumber <= _lastFrameNumber)
+            {
+                Interlocked.Increment(ref _repeatedFrames);
+                return false;
+            }
+            for (long missing = _lastFrameNumber + 1; missing < frameNumber; missing++)
+            {
+                Interlocked.Increment(ref _outOfOrderFrames);
+                if (Accept(missing, out long volume, out int plane))
+                {
+                    _writer.AddLostFrame(missing, volume, plane - _firstPlane);
+                    VolumeDone(plane);
+                }
+            }
+            _lastFrameNumber = frameNumber;
+            return true;
         }
 
         /// <summary>
@@ -95,9 +133,6 @@ namespace MatjesImager.Hardware
             plane = 0;
             if (frameNumber < 0)
                 return false;
-            if (frameNumber != _lastFrameNumber + 1)
-                Interlocked.Increment(ref _outOfOrderFrames);
-            _lastFrameNumber = frameNumber;
             volume = frameNumber / _framesPerVolume;
             plane = (int)(frameNumber % _framesPerVolume);
             if (volume >= _volumesToSave)
