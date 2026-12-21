@@ -286,6 +286,13 @@ namespace MatjesImager.Hardware
         private static string SheetStartTriggerExportTerminal => $"/{Settings.Default.ZAndCamBoard}/{Settings.Default.SheetStartTriggerExportTerminal}";
         private static string SheetStartTriggerTerminal => $"/{Settings.Default.SheetBoard}/{Settings.Default.SheetStartTriggerTerminal}";
 
+        /// <summary>
+        /// False if either start trigger terminal setting is "None" (or empty), in which case the sheet board starts
+        /// on its own as soon as its task is started, without waiting on the z board
+        /// </summary>
+        private static bool SyncSheetStart => !IsNoTerminal(Settings.Default.SheetStartTriggerExportTerminal) && !IsNoTerminal(Settings.Default.SheetStartTriggerTerminal);
+        private static bool IsNoTerminal(string? terminal) => string.IsNullOrWhiteSpace(terminal) || terminal.Trim().Equals("None", StringComparison.OrdinalIgnoreCase);
+
         #endregion
 
         #region ThreadProcs
@@ -431,7 +438,9 @@ namespace MatjesImager.Hardware
             _aoTask_sheet.Stream.ConfigureOutputBuffer(_buffer_mult * _samples_to_generate);
             // The sheet board starts on the z task's start trigger, which the z/camera board exports and which is wired to the sheet board.
             // This aligns the first sheet sample with the first z sample and camera trigger. Both boards still run on their own sample clocks
-            _aoTask_sheet.Triggers.StartTrigger.ConfigureDigitalEdgeTrigger(SheetStartTriggerTerminal, DigitalEdgeStartTriggerEdge.Rising);
+            // Setting either terminal to "None" turns this off
+            if (SyncSheetStart)
+                _aoTask_sheet.Triggers.StartTrigger.ConfigureDigitalEdgeTrigger(SheetStartTriggerTerminal, DigitalEdgeStartTriggerEdge.Rising);
 
             _sheetWriter = new AnalogMultiChannelWriter(_aoTask_sheet.Stream);
 
@@ -443,7 +452,8 @@ namespace MatjesImager.Hardware
             _aoTask_Z.Stream.WriteRegenerationMode = WriteRegenerationMode.DoNotAllowRegeneration;
             _aoTask_Z.Stream.ConfigureOutputBuffer(_buffer_mult * _samples_to_generate);
             _aoTask_Z.Triggers.StartTrigger.ConfigureDigitalEdgeTrigger(CounterInternalOutput, DigitalEdgeStartTriggerEdge.Rising);
-            _aoTask_Z.ExportSignals.ExportHardwareSignal(ExportSignal.StartTrigger, SheetStartTriggerExportTerminal);
+            if (SyncSheetStart)
+                _aoTask_Z.ExportSignals.ExportHardwareSignal(ExportSignal.StartTrigger, SheetStartTriggerExportTerminal);
 
             _zWriter = new AnalogMultiChannelWriter(_aoTask_Z.Stream);
 
@@ -517,7 +527,7 @@ namespace MatjesImager.Hardware
             double[,] z_fixed_buffer = GenerateStaticZBuffer(_samples_to_generate * _buffer_mult);
             _sheetWriter.WriteMultiSample(false, sheetBuffer);
             _zWriter.WriteMultiSample(false, z_fixed_buffer);
-            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports
+            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports (or starts right away if that is turned off)
             _aoTask_sheet.Start();
             _aoTask_Z.Start();
             // Start the ao task loop
@@ -547,7 +557,7 @@ namespace MatjesImager.Hardware
             double[,] z_sweep_buffer = GenerateScanZBuffer(_samples_to_generate * _buffer_mult, scanParams);
             _sheetWriter.WriteMultiSample(false, sheetBuffer);
             _zWriter.WriteMultiSample(false, z_sweep_buffer);
-            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports
+            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports (or starts right away if that is turned off)
             _aoTask_sheet.Start();
             _aoTask_Z.Start();
             // Start the ao task loops

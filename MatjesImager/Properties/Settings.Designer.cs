@@ -169,10 +169,10 @@ namespace MatjesImager.Properties {
         }
         
         /// <summary>
-        /// Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input
+        /// Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input. None turns off start syncing of the sheet board
         /// </summary>
         [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input")]
+        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input. None turns off start syncing of the sheet board")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("PFI9")]
         public string SheetStartTriggerExportTerminal {
@@ -185,10 +185,10 @@ namespace MatjesImager.Properties {
         }
         
         /// <summary>
-        /// Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal
+        /// Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal. None turns off start syncing of the sheet board
         /// </summary>
         [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal")]
+        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal. None turns off start syncing of the sheet board")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("PFI0")]
         public string SheetStartTriggerTerminal {
