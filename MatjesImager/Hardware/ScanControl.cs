@@ -283,6 +283,15 @@ namespace MatjesImager.Hardware
         private static string CounterChannel => $"{Settings.Default.ZAndCamBoard}/{Settings.Default.CameraTriggerCounter}";
         private static string CounterOutputTerminal => $"/{Settings.Default.ZAndCamBoard}/{Settings.Default.CameraTriggerTerminal}";
         private static string CounterInternalOutput => $"/{Settings.Default.ZAndCamBoard}/{Settings.Default.CameraTriggerCounter}InternalOutput";
+        private static string SheetStartTriggerExportTerminal => $"/{Settings.Default.ZAndCamBoard}/{Settings.Default.SheetStartTriggerExportTerminal}";
+        private static string SheetStartTriggerTerminal => $"/{Settings.Default.SheetBoard}/{Settings.Default.SheetStartTriggerTerminal}";
+
+        /// <summary>
+        /// False if either start trigger terminal setting is "None" (or empty), in which case the sheet board starts
+        /// on its own as soon as its task is started, without waiting on the z board
+        /// </summary>
+        private static bool SyncSheetStart => !IsNoTerminal(Settings.Default.SheetStartTriggerExportTerminal) && !IsNoTerminal(Settings.Default.SheetStartTriggerTerminal);
+        private static bool IsNoTerminal(string? terminal) => string.IsNullOrWhiteSpace(terminal) || terminal.Trim().Equals("None", StringComparison.OrdinalIgnoreCase);
 
         #endregion
 
@@ -296,7 +305,7 @@ namespace MatjesImager.Hardware
             {
                 // To prevent buffer over-runs, which can lead to discontinuities, we wait until space for a full set of samples
                 // is available in the bufffer, which we have configured to be twice the generated sample size.
-                // Note: Our Z and sheet tasks are not synchronized. Therefore, for experimental loops we need to separate the threads and wait
+                // Note: Our Z and sheet tasks start together but run on separate board clocks. Therefore, for experimental loops we need to separate the threads and wait
                 // on available samples independently to avoid jitter. However, for the idle loop we simply wait on the sheet and allow for jitter
                 // on z in cases where the task is lagging behind in generation
                 try { WaitForAOSpace(_aoTask_sheet.Stream, token); }
@@ -330,7 +339,7 @@ namespace MatjesImager.Hardware
             {
                 // To prevent buffer over-runs, which can lead to discontinuities, we wait until space for a full set of samples
                 // is available in the bufffer, which we have configured to be twice the generated sample size.
-                // Note: Our Z and sheet tasks are not synchronized. Therefore, for experimental loops we need to separate the threads and wait
+                // Note: Our Z and sheet tasks start together but run on separate board clocks. Therefore, for experimental loops we need to separate the threads and wait
                 // on available samples independently to avoid jitter. However, for the idle loop we simply wait on the sheet and allow for jitter
                 // on z in cases where the task is lagging behind in generation
                 try { WaitForAOSpace(_aoTask_Z.Stream, token); }
@@ -427,7 +436,11 @@ namespace MatjesImager.Hardware
             _aoTask_sheet.Timing.ConfigureSampleClock("", _sampleRate, SampleClockActiveEdge.Rising, SampleQuantityMode.ContinuousSamples);
             _aoTask_sheet.Stream.WriteRegenerationMode = WriteRegenerationMode.DoNotAllowRegeneration;
             _aoTask_sheet.Stream.ConfigureOutputBuffer(_buffer_mult * _samples_to_generate);
-            // TODO: Make determination whether there is a reason to synchronize these tasks to the frame and z-clock
+            // The sheet board starts on the z task's start trigger, which the z/camera board exports and which is wired to the sheet board.
+            // This aligns the first sheet sample with the first z sample and camera trigger. Both boards still run on their own sample clocks
+            // Setting either terminal to "None" turns this off
+            if (SyncSheetStart)
+                _aoTask_sheet.Triggers.StartTrigger.ConfigureDigitalEdgeTrigger(SheetStartTriggerTerminal, DigitalEdgeStartTriggerEdge.Rising);
 
             _sheetWriter = new AnalogMultiChannelWriter(_aoTask_sheet.Stream);
 
@@ -439,6 +452,8 @@ namespace MatjesImager.Hardware
             _aoTask_Z.Stream.WriteRegenerationMode = WriteRegenerationMode.DoNotAllowRegeneration;
             _aoTask_Z.Stream.ConfigureOutputBuffer(_buffer_mult * _samples_to_generate);
             _aoTask_Z.Triggers.StartTrigger.ConfigureDigitalEdgeTrigger(CounterInternalOutput, DigitalEdgeStartTriggerEdge.Rising);
+            if (SyncSheetStart)
+                _aoTask_Z.ExportSignals.ExportHardwareSignal(ExportSignal.StartTrigger, SheetStartTriggerExportTerminal);
 
             _zWriter = new AnalogMultiChannelWriter(_aoTask_Z.Stream);
 
@@ -512,7 +527,7 @@ namespace MatjesImager.Hardware
             double[,] z_fixed_buffer = GenerateStaticZBuffer(_samples_to_generate * _buffer_mult);
             _sheetWriter.WriteMultiSample(false, sheetBuffer);
             _zWriter.WriteMultiSample(false, z_fixed_buffer);
-            // Start AO tasks - they will wait on the counter for triggering
+            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports (or starts right away if that is turned off)
             _aoTask_sheet.Start();
             _aoTask_Z.Start();
             // Start the ao task loop
@@ -542,7 +557,7 @@ namespace MatjesImager.Hardware
             double[,] z_sweep_buffer = GenerateScanZBuffer(_samples_to_generate * _buffer_mult, scanParams);
             _sheetWriter.WriteMultiSample(false, sheetBuffer);
             _zWriter.WriteMultiSample(false, z_sweep_buffer);
-            // Start AO tasks - they will wait on the counter for triggering
+            // Start AO tasks - z waits on the counter, the sheet waits on the start trigger that z exports (or starts right away if that is turned off)
             _aoTask_sheet.Start();
             _aoTask_Z.Start();
             // Start the ao task loops
