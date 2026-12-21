@@ -174,7 +174,7 @@ namespace MatjesImager.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input")]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("PFI12")]
+        [global::System.Configuration.DefaultSettingValueAttribute("PFI9")]
         public string SheetStartTriggerExportTerminal {
             get {
                 return ((string)(this["SheetStartTriggerExportTerminal"]));
