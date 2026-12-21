@@ -169,6 +169,38 @@ namespace MatjesImager.Properties {
         }
         
         /// <summary>
+        /// Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("PFI12")]
+        public string SheetStartTriggerExportTerminal {
+            get {
+                return ((string)(this["SheetStartTriggerExportTerminal"]));
+            }
+            set {
+                this["SheetStartTriggerExportTerminal"] = value;
+            }
+        }
+        
+        /// <summary>
+        /// Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal
+        /// </summary>
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.SettingsDescriptionAttribute("Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("PFI0")]
+        public string SheetStartTriggerTerminal {
+            get {
+                return ((string)(this["SheetStartTriggerTerminal"]));
+            }
+            set {
+                this["SheetStartTriggerTerminal"] = value;
+            }
+        }
+        
+        /// <summary>
         /// Lower limit of the analog output range of all mirror channels
         /// </summary>
         [global::System.Configuration.UserScopedSettingAttribute()]

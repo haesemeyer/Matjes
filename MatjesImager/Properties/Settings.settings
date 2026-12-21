@@ -29,6 +29,12 @@
     <Setting Name="CameraTriggerTerminal" Description="Terminal on the z/camera board to which the camera trigger is exported" Type="System.String" Scope="User">
       <Value Profile="(Default)">PFI0</Value>
     </Setting>
+    <Setting Name="SheetStartTriggerExportTerminal" Description="Terminal on the z/camera board to which the start trigger of the z waveform task is exported, wired to the sheet board's start trigger input" Type="System.String" Scope="User">
+      <Value Profile="(Default)">PFI12</Value>
+    </Setting>
+    <Setting Name="SheetStartTriggerTerminal" Description="Terminal on the sheet board that starts the sheet waveform task, wired to the exported z start trigger. Must be a PFI terminal" Type="System.String" Scope="User">
+      <Value Profile="(Default)">PFI0</Value>
+    </Setting>
     <Setting Name="MirrorMinVolts" Description="Lower limit of the analog output range of all mirror channels" Type="System.Double" Scope="User">
       <Value Profile="(Default)">-5</Value>
     </Setting>
