@@ -54,7 +54,7 @@ namespace MatjesImager.ViewModels
 
         private double _startMicrons = 100;
 
-        private double _depthMicrons = 200;
+        private double _endMicrons = 300;
 
         private double _planeSpacingMicrons = 5;
 
@@ -156,22 +156,40 @@ namespace MatjesImager.ViewModels
         public bool HasCalibration => _zCalibration.Sheet1Converter != null && _zCalibration.Sheet2Converter != null;
 
         /// <summary>
-        /// The piezo position at the start of the imaging flank in microns
+        /// The piezo position at the start of the imaging flank in microns: the dorsal end (top) of the stack
         /// </summary>
         public double StartMicrons
         {
             get { return _startMicrons; }
-            set { _startMicrons = Math.Clamp(value, 0, PiezoRangeMicrons); RaisePropertyChanged(nameof(StartMicrons)); ScanSettingsChanged(); }
+            set { _startMicrons = Math.Clamp(value, 0, PiezoRangeMicrons); RaisePropertyChanged(nameof(StartMicrons)); StackChanged(); }
         }
 
         /// <summary>
-        /// The commanded travel of the piezo on the imaging flank in microns. The linear part covers less than this
+        /// The piezo position at the end of the imaging flank in microns: the ventral end (bottom) of the stack.
+        /// Larger piezo positions are more ventral, so it has to be larger than the start
         /// </summary>
-        public double DepthMicrons
+        public double EndMicrons
         {
-            get { return _depthMicrons; }
-            set { _depthMicrons = Math.Clamp(value, 0, PiezoRangeMicrons); RaisePropertyChanged(nameof(DepthMicrons)); ScanSettingsChanged(); }
+            get { return _endMicrons; }
+            set { _endMicrons = Math.Clamp(value, 0, PiezoRangeMicrons); RaisePropertyChanged(nameof(EndMicrons)); StackChanged(); }
         }
+
+        /// <summary>
+        /// The commanded travel of the piezo on the imaging flank in microns, from start to end. The linear part covers less than this
+        /// </summary>
+        public double DepthMicrons => Math.Max(0, EndMicrons - StartMicrons);
+
+        /// <summary>
+        /// One line on the stack for the position controls, where the start and end are marked in preview
+        /// </summary>
+        public string StackSummary => EndMicrons > StartMicrons
+            ? $"Stack {StartMicrons:F1} to {EndMicrons:F1} um ({DepthMicrons:F1} um deep)."
+            : $"Stack top {StartMicrons:F1} um is not above the bottom {EndMicrons:F1} um. The top must have the smaller piezo position.";
+
+        /// <summary>
+        /// Indicates whether start and end form a stack, so that the end lies ventral of the start
+        /// </summary>
+        public bool IsStackValid => EndMicrons > StartMicrons;
 
         /// <summary>
         /// The requested distance between successive planes in microns
@@ -262,9 +280,7 @@ namespace MatjesImager.ViewModels
                 if (!HasCalibration)
                     return "Needs an accepted z calibration (step 3).";
                 if (DepthMicrons <= 0)
-                    return "The depth has to be larger than 0.";
-                if (StartMicrons + DepthMicrons > PiezoRangeMicrons)
-                    return $"The stack ends at {StartMicrons + DepthMicrons:F0} um, beyond the piezo range of {PiezoRangeMicrons:F0} um.";
+                    return "The end has to be larger (more ventral) than the start.";
                 if (FrameRateHz > MaxFrameRateHz)
                     return $"Needs {FrameRateHz} frames per second, the camera ROI, scan hardware and sheet extents allow at most {MaxFrameRateHz}. Lower the volume rate, increase the plane spacing, reduce the depth, use fewer camera rows (step 2) or narrower sheets (step 1)."
                         + (lightSheet.SheetMaxFrameRateHz < FrameRateHz ? $" The widest sheet ({lightSheet.ScanHead.MaxSheetExtentVolts:F2} V) allows {lightSheet.SheetMaxFrameRateHz} Hz, {FrameRateHz} Hz needs sheets of at most {Microscope.SheetLimits.MaxExtentVolts(FrameRateHz):F2} V." : "");
@@ -816,6 +832,17 @@ namespace MatjesImager.ViewModels
             RaisePropertyChanged(nameof(DisplayPlaneMicrons));
             RaisePropertyChanged(nameof(DisplayPlaneIsFlyback));
             RaisePropertyChanged(nameof(CanAccept));
+        }
+
+        /// <summary>
+        /// Updates everything that depends on the stack start and end
+        /// </summary>
+        private void StackChanged()
+        {
+            RaisePropertyChanged(nameof(DepthMicrons));
+            RaisePropertyChanged(nameof(StackSummary));
+            RaisePropertyChanged(nameof(IsStackValid));
+            ScanSettingsChanged();
         }
 
         /// <summary>

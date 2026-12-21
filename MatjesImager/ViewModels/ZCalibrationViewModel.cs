@@ -285,7 +285,7 @@ namespace MatjesImager.ViewModels
             }
             Sheet1Converter = new LinearZConverter(Fit1!.Slope, Fit1.Offset, Z_V_Max, Z_V_Min);
             Sheet2Converter = new LinearZConverter(Fit2!.Slope, Fit2.Offset, Z_V_Max, Z_V_Min);
-            StatusMessage = $"Calibration accepted. Sheet 1: R2 = {Fit1.RSquared:F4}, sheet 2: R2 = {Fit2.RSquared:F4}.";
+            StatusMessage = $"Calibration accepted. {SheetNames.Sheet1}: R2 = {Fit1.RSquared:F4}, {SheetNames.Sheet2}: R2 = {Fit2.RSquared:F4}.";
             State = StepState.Done;
             StateHint = "Calibration accepted";
             CalibrationAccepted?.Invoke(this, EventArgs.Empty);

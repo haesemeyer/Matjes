@@ -9,54 +9,108 @@
              mc:Ignorable="d" 
              d:DataContext="{d:DesignInstance Type=ViewModels:PositionsViewModel, IsDesignTimeCreatable=True}"
              d:DesignHeight="420" d:DesignWidth="230">
-    <!-- Fixed piezo and sheet positions used in preview. Shared by all steps that run in preview -->
+    <!-- Fixed piezo and sheet positions used in preview. Shared by all steps that run in preview.
+         All z controls run dorsal (left) to ventral (right). The piezo moves ventrally for larger positions, the sheets for more
+         negative voltages (see PositionsViewModel.VentralVoltsSign), so the sheet z sliders are reversed.
+         Each sheet's controls are grouped under its name from the Sheet1Name / Sheet2Name settings, in the colours of the calibration plot -->
     <UserControl.Resources>
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,8,0,4"/>
         </Style>
+        <Style x:Key="SubHeader" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,6,0,2"/>
+        </Style>
         <Style x:Key="NudgeButton" TargetType="Button">
             <Setter Property="Width" Value="28"/>
             <Setter Property="Margin" Value="2,0"/>
         </Style>
+        <Style x:Key="SheetGroup" TargetType="Border">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="Padding" Value="6,0,0,6"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+        <!-- Direction legend shown under each z slider -->
+        <DataTemplate x:Key="DorsalVentralLegend">
+            <Grid Margin="0,0,0,2">
+                <TextBlock Text="&#x25C0; dorsal" FontSize="10" HorizontalAlignment="Left"/>
+                <TextBlock Text="ventral &#x25B6;" FontSize="10" HorizontalAlignment="Right"/>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
     <StackPanel>
+        <!-- Objective piezo -->
         <TextBlock Text="Objective piezo (um)" Style="{StaticResource SectionHeader}"/>
         <Slider Minimum="0" Maximum="{Binding Scanhead.PiezoRangeMicrons}" SmallChange="1" LargeChange="10" TickFrequency="50" TickPlacement="BottomRight"
                 Value="{Binding Scanhead.Piezo_Fixed_Microns}"/>
+        <ContentControl ContentTemplate="{StaticResource DorsalVentralLegend}" Focusable="False"/>
         <TextBox Width="80" HorizontalAlignment="Left" Text="{Binding Scanhead.Piezo_Fixed_Microns, StringFormat=F1}"/>
-
-        <TextBlock Text="Sheet 1 z (V)" Style="{StaticResource SectionHeader}"/>
-        <Slider Minimum="-2" Maximum="2" SmallChange="0.005" LargeChange="0.1" TickFrequency="0.5" TickPlacement="BottomRight"
-                Value="{Binding Scanhead.Z1_Fixed}"/>
-        <StackPanel Orientation="Horizontal">
-            <TextBox Width="80" Text="{Binding Scanhead.Z1_Fixed, StringFormat=F3}"/>
-            <Button Content="-" Style="{StaticResource NudgeButton}" Click="Z1Down_Click" ToolTip="Fine step down"/>
-            <Button Content="+" Style="{StaticResource NudgeButton}" Click="Z1Up_Click" ToolTip="Fine step up"/>
-        </StackPanel>
-
-        <TextBlock Text="Sheet 2 z (V)" Style="{StaticResource SectionHeader}"/>
-        <Slider Minimum="-2" Maximum="2" SmallChange="0.005" LargeChange="0.1" TickFrequency="0.5" TickPlacement="BottomRight"
-                Value="{Binding Scanhead.Z2_Fixed}"/>
-        <StackPanel Orientation="Horizontal">
-            <TextBox Width="80" Text="{Binding Scanhead.Z2_Fixed, StringFormat=F3}"/>
-            <Button Content="-" Style="{StaticResource NudgeButton}" Click="Z2Down_Click" ToolTip="Fine step down"/>
-            <Button Content="+" Style="{StaticResource NudgeButton}" Click="Z2Up_Click" ToolTip="Fine step up"/>
-        </StackPanel>
-
         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-            <TextBlock Text="Fine step (V)" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <Button Content="Mark stack top" Padding="6,1" IsEnabled="{Binding CanMarkStack}" Click="MarkTop_Click"
+                    ToolTip="Use the current piezo position as the dorsal start of the volume scan stack (step 4)"/>
+            <Button Content="Mark stack bottom" Padding="6,1" Margin="6,0,0,0" IsEnabled="{Binding CanMarkStack}" Click="MarkBottom_Click"
+                    ToolTip="Use the current piezo position as the ventral end of the volume scan stack (step 4)"/>
+        </StackPanel>
+        <TextBlock Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Text="{Binding Stack.StackSummary, FallbackValue=''}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Stack.IsStackValid}" Value="False">
+                            <Setter Property="Foreground" Value="Orange"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- Sheet 1 -->
+        <Border Style="{StaticResource SheetGroup}" BorderBrush="DodgerBlue">
+            <StackPanel>
+                <TextBlock Text="{x:Static ViewModels:SheetNames.Sheet1}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,2"/>
+                <TextBlock Text="z position (V)" Style="{StaticResource SubHeader}"
+                           ToolTip="Y-mirror voltage of this sheet. Voltage falls to the right, which moves the sheet ventrally"/>
+                <Slider Minimum="-2" Maximum="2" SmallChange="0.005" LargeChange="0.1" TickFrequency="0.5" TickPlacement="BottomRight"
+                        IsDirectionReversed="True" Value="{Binding Scanhead.Z1_Fixed}"/>
+                <ContentControl ContentTemplate="{StaticResource DorsalVentralLegend}" Focusable="False"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="80" Text="{Binding Scanhead.Z1_Fixed, StringFormat=F3}"/>
+                    <Button Content="&#x25C0;" Style="{StaticResource NudgeButton}" Click="Z1Dorsal_Click" ToolTip="Fine step dorsal"/>
+                    <Button Content="&#x25B6;" Style="{StaticResource NudgeButton}" Click="Z1Ventral_Click" ToolTip="Fine step ventral"/>
+                </StackPanel>
+                <TextBlock Text="Extent (V)" Style="{StaticResource SubHeader}"
+                           ToolTip="Left and right edge of the X-mirror sweep that forms this sheet"/>
+                <Utils:RangeSlider Minimum="-3" Maximum="3" ShowRangeText="True" DefaultLowerValue="0" DefaultUpperValue="0"
+                                   LowerValue="{Binding Scanhead.Sheet1LeftVolts}" UpperValue="{Binding Scanhead.Sheet1RightVolts}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Sheet 2 -->
+        <Border Style="{StaticResource SheetGroup}" BorderBrush="OrangeRed">
+            <StackPanel>
+                <TextBlock Text="{x:Static ViewModels:SheetNames.Sheet2}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,2"/>
+                <TextBlock Text="z position (V)" Style="{StaticResource SubHeader}"
+                           ToolTip="Y-mirror voltage of this sheet. Voltage falls to the right, which moves the sheet ventrally"/>
+                <Slider Minimum="-2" Maximum="2" SmallChange="0.005" LargeChange="0.1" TickFrequency="0.5" TickPlacement="BottomRight"
+                        IsDirectionReversed="True" Value="{Binding Scanhead.Z2_Fixed}"/>
+                <ContentControl ContentTemplate="{StaticResource DorsalVentralLegend}" Focusable="False"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="80" Text="{Binding Scanhead.Z2_Fixed, StringFormat=F3}"/>
+                    <Button Content="&#x25C0;" Style="{StaticResource NudgeButton}" Click="Z2Dorsal_Click" ToolTip="Fine step dorsal"/>
+                    <Button Content="&#x25B6;" Style="{StaticResource NudgeButton}" Click="Z2Ventral_Click" ToolTip="Fine step ventral"/>
+                </StackPanel>
+                <TextBlock Text="Extent (V)" Style="{StaticResource SubHeader}"
+                           ToolTip="Left and right edge of the X-mirror sweep that forms this sheet"/>
+                <Utils:RangeSlider Minimum="-1" Maximum="1" ShowRangeText="True" DefaultLowerValue="0" DefaultUpperValue="0" FineAdjustmentFactor="0.05"
+                                   LowerValue="{Binding Scanhead.Sheet2LeftVolts}" UpperValue="{Binding Scanhead.Sheet2RightVolts}"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock Text="Fine z step (V)" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Voltage step of the dorsal/ventral buttons of both sheets"/>
             <TextBox Width="60" Text="{Binding ZStepVolts}"/>
         </StackPanel>
 
-        <TextBlock Text="Sheet extents (V)" Style="{StaticResource SectionHeader}"/>
-        <TextBlock Text="Sheet 1"/>
-        <Utils:RangeSlider Minimum="-3" Maximum="3" ShowRangeText="True" DefaultLowerValue="0" DefaultUpperValue="0"
-                           LowerValue="{Binding Scanhead.Sheet1LeftVolts}" UpperValue="{Binding Scanhead.Sheet1RightVolts}"/>
-        <TextBlock Text="Sheet 2"/>
-        <Utils:RangeSlider Minimum="-1" Maximum="1" ShowRangeText="True" DefaultLowerValue="0" DefaultUpperValue="0" FineAdjustmentFactor="0.05"
-                           LowerValue="{Binding Scanhead.Sheet2LeftVolts}" UpperValue="{Binding Scanhead.Sheet2RightVolts}"/>
-        <TextBlock Margin="0,4,0,0" FontSize="11" TextWrapping="Wrap" Text="{Binding SheetLimitText}">
+        <TextBlock Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap" Text="{Binding SheetLimitText}">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Style.Triggers>

@@ -14,6 +14,8 @@ namespace MatjesImager.ViewModels
     {
         private double _zStepVolts = 0.005;
 
+        private VolumeScanViewModel? _stack;
+
         public PositionsViewModel()
         {
             Scanhead.PropertyChanged += Scanhead_PropertyChanged;
@@ -79,19 +81,58 @@ namespace MatjesImager.ViewModels
         }
 
         /// <summary>
-        /// Moves the z-position of sheet 1 by a number of fine steps
+        /// The volume scan step whose stack start and end are marked from the current piezo position, null if there is none (design time)
         /// </summary>
-        public void NudgeZ1(int steps)
+        public VolumeScanViewModel? Stack
         {
-            Scanhead.Z1_Fixed = Math.Clamp(Scanhead.Z1_Fixed + steps * ZStepVolts, Z_V_Min, Z_V_Max);
+            get { return _stack; }
+            set { _stack = value; RaisePropertyChanged(nameof(Stack)); RaisePropertyChanged(nameof(CanMarkStack)); }
         }
 
         /// <summary>
-        /// Moves the z-position of sheet 2 by a number of fine steps
+        /// Indicates whether the stack start and end can be marked
         /// </summary>
-        public void NudgeZ2(int steps)
+        public bool CanMarkStack => _stack != null;
+
+        /// <summary>
+        /// Sets the top (start) of the volume scan stack to the current piezo position
+        /// </summary>
+        public void MarkStackTop()
         {
-            Scanhead.Z2_Fixed = Math.Clamp(Scanhead.Z2_Fixed + steps * ZStepVolts, Z_V_Min, Z_V_Max);
+            if (_stack != null)
+                _stack.StartMicrons = Scanhead.Piezo_Fixed_Microns;
+        }
+
+        /// <summary>
+        /// Sets the bottom (end) of the volume scan stack to the current piezo position
+        /// </summary>
+        public void MarkStackBottom()
+        {
+            if (_stack != null)
+                _stack.EndMicrons = Scanhead.Piezo_Fixed_Microns;
+        }
+
+        /// <summary>
+        /// Sign of a sheet z-voltage change that moves the sheet ventrally. The y-mirrors deflect the sheet down for positive voltages,
+        /// but the excitation objective inverts that, so a more negative voltage moves the sheet ventrally. The piezo is the other way
+        /// round: larger positions move the focal plane ventrally. The z sliders are reversed so that right is ventral for all three
+        /// </summary>
+        public const int VentralVoltsSign = -1;
+
+        /// <summary>
+        /// Moves the z-position of sheet 1 by a number of fine steps, ventrally for positive steps and dorsally for negative steps
+        /// </summary>
+        public void NudgeZ1Ventral(int steps)
+        {
+            Scanhead.Z1_Fixed = Math.Clamp(Scanhead.Z1_Fixed + VentralVoltsSign * steps * ZStepVolts, Z_V_Min, Z_V_Max);
+        }
+
+        /// <summary>
+        /// Moves the z-position of sheet 2 by a number of fine steps, ventrally for positive steps and dorsally for negative steps
+        /// </summary>
+        public void NudgeZ2Ventral(int steps)
+        {
+            Scanhead.Z2_Fixed = Math.Clamp(Scanhead.Z2_Fixed + VentralVoltsSign * steps * ZStepVolts, Z_V_Min, Z_V_Max);
         }
     }
 }

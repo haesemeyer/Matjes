@@ -25,6 +25,7 @@ namespace MatjesImager.ViewModels
             ZCalibration = new ZCalibrationViewModel();
             VolumeScan = new VolumeScanViewModel(ZCalibration);
             Experiment = new ExperimentViewModel(VolumeScan);
+            Positions.Stack = VolumeScan;
             Roi.RoiAccepted += Roi_RoiAccepted;
             Experiment.PropertyChanged += Step_PropertyChanged;
             Steps = new ObservableCollection<StepViewModel>
